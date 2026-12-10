@@ -207,7 +207,10 @@ async function main(): Promise<number> {
 
   // Los entornos de prueba solo existen si la configuración define alguno.
   let environments: Environments | undefined;
-  if (Object.keys(config.environment.environments).length > 0) {
+  if (
+    Object.keys(config.environment.environments).length > 0 ||
+    Object.keys(config.environment.services).length > 0
+  ) {
     environments = new Environments({
       workDir: config.workDir,
       ...config.environment,

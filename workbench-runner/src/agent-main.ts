@@ -51,7 +51,10 @@ async function init(config: RunnerConfig, source: string): Promise<State> {
   );
   await workspaces.sweep();
   let environments: Environments | undefined;
-  if (Object.keys(config.environment.environments).length > 0) {
+  if (
+    Object.keys(config.environment.environments).length > 0 ||
+    Object.keys(config.environment.services).length > 0
+  ) {
     environments = new Environments({
       workDir: config.workDir,
       ...config.environment,

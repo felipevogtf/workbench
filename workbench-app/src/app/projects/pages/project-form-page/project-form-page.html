@@ -188,6 +188,27 @@
         </app-form-field>
       </section>
 
+      <section class="form-section" aria-labelledby="project-section-environment">
+        <h5 id="project-section-environment">Entorno de pruebas</h5>
+
+        <app-form-field
+          label="Cómo lo levanta el runner (JSON)"
+          for="project-environment-json"
+          hint="composeFiles, ports, database, files, prepare y waitFor. Los agentes lo usan para correr el proyecto. Vacío: el runner usa el de su archivo, si tiene."
+          [error]="
+            environmentInvalid() ? 'Debe ser un JSON válido de hasta 20.000 caracteres' : null
+          "
+        >
+          <app-textarea
+            inputId="project-environment-json"
+            formControlName="environment"
+            mono
+            [rows]="14"
+            [invalid]="environmentInvalid()"
+          />
+        </app-form-field>
+      </section>
+
       <div class="form__actions">
         <a app-button variant="secondary" [routerLink]="base">Cancelar</a>
         <button app-button type="submit" [loading]="saving()">

@@ -46,6 +46,11 @@ export interface JobPayload {
   reviewFrom?: string;
   /** Solo en `publish`: el nombre de la verificación del proyecto, que el runner debe pasar antes de subir la rama. */
   verify?: string;
+  /**
+   * El entorno de pruebas de los repositorios que lo tienen en la app, por `organización/repo`. Se agrega al entregar el
+   * trabajo al runner (no se guarda con él): un reintento usa el que esté puesto en ese momento.
+   */
+  environments?: Record<string, object>;
 }
 
 /** Lo que el runner devuelve al terminar. */

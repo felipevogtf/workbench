@@ -17,6 +17,7 @@ const project = (repo: string, extra: Partial<Project> = {}): Project => ({
   runnerEnvironment: null,
   architectureRules: '',
   verifyCommand: null,
+  environment: null,
   createdAt: '2026-10-26T00:00:00Z',
   updatedAt: new Date().toISOString(),
   ...extra,

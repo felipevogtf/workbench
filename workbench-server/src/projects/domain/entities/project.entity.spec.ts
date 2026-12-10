@@ -239,3 +239,21 @@ describe('Project: the link of the repository', () => {
     ).toThrow(DomainError);
   });
 });
+
+describe('the test environment of a project', () => {
+  const create = (environment: string) =>
+    Project.create({ repo: 'acme/app', content: '', environment });
+
+  it('keeps the JSON as written, and empty means none', () => {
+    const json = '{"composeFiles":["docker-compose.yml"],"ports":[]}';
+    expect(create(json).environment).toBe(json);
+    expect(create('  ').environment).toBeNull();
+  });
+
+  it.each(['{', '[]', '{"ports":[]}', '{"composeFiles":[],"ports":[]}'])(
+    'rejects %s',
+    (json) => {
+      expect(() => create(json)).toThrow(DomainError);
+    },
+  );
+});

@@ -73,6 +73,7 @@ export class ProjectsStore {
             runnerEnvironment: input.runnerEnvironment,
             architectureRules: input.architectureRules,
             verifyCommand: input.verifyCommand,
+            environment: input.environment,
           }),
         )
       : await firstValueFrom(this.api.create(input));

@@ -11,6 +11,11 @@ export class RecipesGatewayAdapter implements RecipesGatewayPort {
     return this.projects.contextFor(repos);
   }
 
+  async environmentOf(repo: string): Promise<object | null> {
+    const text = (await this.projects.findByRepo(repo))?.environment;
+    return text ? (JSON.parse(text) as object) : null;
+  }
+
   async verifyOf(repo: string): Promise<string | null> {
     return (await this.projects.findByRepo(repo))?.verifyCommand ?? null;
   }

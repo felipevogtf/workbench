@@ -1,7 +1,7 @@
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { probeUsage, runClaude } from './claude';
-import { effectiveTools, type RunnerConfig } from './config';
+import { effectiveTools, type RunnerConfig, applyEnvironments } from './config';
 import { environmentTools, type Environments } from './environment';
 import { git } from './git';
 import { clearScratch, ignoreScratch } from './scratch';
@@ -180,6 +180,7 @@ async function runJobSteps(
     watch.lap('limpieza');
     return { result: {}, costUsd: null };
   }
+  applyEnvironments(context.config.environment, payload);
 
   const workspace = await context.workspaces.prepare(
     payload.repo,

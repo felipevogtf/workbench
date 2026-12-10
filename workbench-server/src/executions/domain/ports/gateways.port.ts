@@ -118,6 +118,8 @@ export interface RecipesGatewayPort {
    * no tiene. El comando lo conoce y lo corre solo el runner.
    */
   verifyOf(repo: string): Promise<string | null>;
+  /** El entorno de pruebas del proyecto, tal como lo entiende el runner, o `null` si no tiene. */
+  environmentOf(repo: string): Promise<object | null>;
 }
 export const RECIPES_GATEWAY_PORT = Symbol('EXECUTIONS_RECIPES_GATEWAY_PORT');
 

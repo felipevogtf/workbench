@@ -17,6 +17,7 @@ const existing: Project = {
   runnerEnvironment: null,
   architectureRules: '',
   verifyCommand: null,
+  environment: null,
   createdAt: '2026-10-26T00:00:00Z',
   updatedAt: '2026-10-26T00:00:00Z',
 };
@@ -108,6 +109,7 @@ describe('ProjectFormPage', () => {
         runnerEnvironment: '',
         architectureRules: '',
         verifyCommand: '',
+        environment: '',
       });
       expect(toast.success).toHaveBeenCalledWith('Proyecto creado');
       expect(navigate).toHaveBeenCalledWith('/projects');
@@ -167,6 +169,7 @@ describe('ProjectFormPage', () => {
         runnerEnvironment: '',
         architectureRules: '',
         verifyCommand: '',
+        environment: '',
       });
       expect(toast.success).toHaveBeenCalledWith('Proyecto guardado');
       expect(navigate).toHaveBeenCalledWith('/projects');

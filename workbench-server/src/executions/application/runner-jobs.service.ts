@@ -64,6 +64,10 @@ export class RunnerJobsService {
     }
   }
 
+  payloadFor(job: Job): Promise<Job['payload']> {
+    return this.executions.withEnvironments(job.payload);
+  }
+
   /**
    * Un runner que no es el predeterminado solo toma trabajo cuando el predeterminado no está
    * conectado; así, con varios PCs, la ejecución va primero al que se eligió.

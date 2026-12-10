@@ -72,6 +72,7 @@ export class ProjectsController {
       runnerEnvironment: project.runnerEnvironment,
       architectureRules: project.architectureRules,
       verifyCommand: project.verifyCommand,
+      environment: project.environment,
       createdAt: project.createdAt,
       updatedAt: project.updatedAt,
     };

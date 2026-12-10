@@ -89,6 +89,8 @@ describe('ExecutionsService', () => {
           verifyError
             ? Promise.reject(verifyError)
             : Promise.resolve(verifyName),
+        environmentOf: (repo: string) =>
+          Promise.resolve(repo === 'acme/web' ? { ports: [] } : null),
       },
     );
     runnerJobs = new RunnerJobsService(
@@ -435,6 +437,27 @@ describe('ExecutionsService', () => {
         status: 'pending',
         attempt: 2,
       });
+    });
+  });
+
+  describe('the environments sent to the runner', () => {
+    const payload = (fullName: string) => ({
+      agent: null,
+      prompt: '',
+      repo: { sshUrl: 'git@x:y.git', fullName },
+      branch: 'b',
+      context: [{ sshUrl: 'git@x:z.git', fullName: 'acme/api', branch: 'b' }],
+    });
+
+    it('adds the one of each repository that has it in the app', async () => {
+      await expect(
+        service.withEnvironments(payload('acme/web')),
+      ).resolves.toMatchObject({ environments: { 'acme/web': { ports: [] } } });
+    });
+
+    it('leaves the job as it was when no repository has one', async () => {
+      const before = payload('acme/otro');
+      await expect(service.withEnvironments(before)).resolves.toBe(before);
     });
   });
 

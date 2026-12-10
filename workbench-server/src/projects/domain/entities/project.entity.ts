@@ -12,6 +12,7 @@ export const MAX_PROJECT_NAME = 100;
 export const MAX_REF_LENGTH = 100;
 export const MAX_ARCHITECTURE_RULES = 10_000;
 export const MAX_VERIFY_COMMAND = 500;
+export const MAX_ENVIRONMENT = 20_000;
 export const DEFAULT_MAIN_BRANCH = 'main';
 
 export interface ProjectProps {
@@ -32,6 +33,11 @@ export interface ProjectProps {
   architectureRules: string;
   /** Comando que debe pasar antes de publicar. Solo se guarda: lo resuelve y lo corre el runner con su propia configuración. */
   verifyCommand: string | null;
+  /**
+   * Cómo levanta el runner este proyecto (JSON: compose, puertos, base de datos, preparación…), con el formato de una entrada de
+   * `environments` del runner. `null` = el runner usa la de su archivo, si tiene.
+   */
+  environment: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -46,6 +52,7 @@ export interface ProjectInput {
   runnerEnvironment?: string | null;
   architectureRules?: string;
   verifyCommand?: string | null;
+  environment?: string | null;
 }
 
 /** Cómo se compara un repositorio: sin espacios de los lados y en minúsculas, como lo tratan GitHub y Bitbucket. */
@@ -116,6 +123,35 @@ function repoLink(value: string | null | undefined): string | null {
   return `https://${url.hostname}/${path}`;
 }
 
+/** Aquí solo se revisa la forma básica; el runner, que es quien lo ejecuta, comprueba el resto. */
+function environmentJson(value: string | null): string | null {
+  const text = value?.trim();
+  if (!text) return null;
+  if (text.length > MAX_ENVIRONMENT) {
+    throw new DomainError(
+      `The environment cannot exceed ${MAX_ENVIRONMENT} characters`,
+    );
+  }
+  let parsed: { composeFiles?: unknown; ports?: unknown } | null;
+  try {
+    parsed = JSON.parse(text) as typeof parsed;
+  } catch (error) {
+    throw new DomainError(
+      `The environment is not valid JSON: ${(error as Error).message}`,
+    );
+  }
+  if (
+    !Array.isArray(parsed?.composeFiles) ||
+    parsed.composeFiles.length === 0 ||
+    !Array.isArray(parsed.ports)
+  ) {
+    throw new DomainError(
+      'The environment needs "composeFiles" (at least one) and "ports" (a list, it can be empty)',
+    );
+  }
+  return text;
+}
+
 type Normalized = Omit<ProjectProps, 'id' | 'createdAt' | 'updatedAt'>;
 
 function normalized(input: Required<ProjectInput>): Normalized {
@@ -171,6 +207,7 @@ function normalized(input: Required<ProjectInput>): Normalized {
     ),
     architectureRules,
     verifyCommand,
+    environment: environmentJson(input.environment),
   };
 }
 
@@ -193,6 +230,7 @@ export class Project {
         runnerEnvironment: null,
         architectureRules: '',
         verifyCommand: null,
+        environment: null,
         ...input,
       }),
       createdAt: now,
@@ -224,6 +262,10 @@ export class Project {
         changes.verifyCommand === undefined
           ? this.props.verifyCommand
           : changes.verifyCommand,
+      environment:
+        changes.environment === undefined
+          ? this.props.environment
+          : changes.environment,
     });
     this.props = { ...this.props, ...next, updatedAt: new Date() };
   }
@@ -257,6 +299,9 @@ export class Project {
   }
   get verifyCommand(): string | null {
     return this.props.verifyCommand;
+  }
+  get environment(): string | null {
+    return this.props.environment;
   }
   get createdAt(): Date {
     return this.props.createdAt;

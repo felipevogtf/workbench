@@ -1,3 +1,5 @@
+import type { EnvironmentConfig } from './environment';
+
 /**
  * `final` es la revisión de toda la rama que el usuario pide cuando la ejecución ya terminó; `chat` es una pregunta del
  * usuario a Lucy, que contesta mirando la rama de la ejecución sin cambiarla; `cleanup` llega al detener una ejecución: baja
@@ -16,6 +18,8 @@ export interface RunnerJob {
 }
 
 export interface JobPayload {
+  /** Entornos de prueba definidos en la app, por `organización/repo`; mandan sobre los del archivo del runner. */
+  environments?: Record<string, EnvironmentConfig>;
   /** `null` en los trabajos que no usan un agente (publicar la rama). */
   agent: JobAgent | null;
   prompt: string;

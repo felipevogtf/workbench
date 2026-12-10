@@ -39,6 +39,9 @@ export class ProjectOrmEntity {
   @Column({ type: 'varchar', nullable: true })
   verify_command!: string | null;
 
+  @Column({ type: 'text', nullable: true })
+  environment!: string | null;
+
   @CreateDateColumn()
   created_at!: Date;
 

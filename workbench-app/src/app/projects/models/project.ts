@@ -18,6 +18,8 @@ export interface Project {
   architectureRules: string;
   /** Comando que debe pasar antes de publicar. */
   verifyCommand: string | null;
+  /** El entorno de pruebas que levanta el runner, en JSON; `null` si no está en la app. */
+  environment: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -35,6 +37,8 @@ export interface ProjectInput {
   architectureRules: string;
   /** Vacío para quitarlo. */
   verifyCommand: string;
+  /** Vacío para quitarlo. */
+  environment: string;
 }
 
 /** La rama que se propone para un proyecto nuevo. */

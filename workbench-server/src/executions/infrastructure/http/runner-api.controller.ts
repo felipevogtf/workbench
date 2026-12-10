@@ -83,7 +83,7 @@ export class RunnerApiController {
       executionId: job.executionId,
       kind: job.kind,
       attempt: job.attempt,
-      payload: job.payload,
+      payload: await this.jobs.payloadFor(job),
     };
   }
 

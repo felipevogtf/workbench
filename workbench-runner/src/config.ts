@@ -3,7 +3,7 @@ import { isAbsolute, resolve, sep } from 'node:path';
 import { homedir } from 'node:os';
 import type { CodegraphConfig } from './codegraph';
 import type { EnvironmentsConfig } from './environment';
-import type { JobKind } from './types';
+import type { JobKind, JobPayload } from './types';
 
 export interface RunnerConfig {
   /** Dirección del servidor, con `/api`. Ej.: `http://personal-task-manager:4321/api`. */
@@ -317,6 +317,78 @@ function codegraphFrom(
 }
 
 /** `services`, `environments` y sus ajustes: se validan al leer para que un error salga al arrancar, no a mitad de una ejecución. */
+/** Una ruta que no se sale de la carpeta desde la que se resuelve. */
+function inside(path: unknown): boolean {
+  return (
+    typeof path === 'string' &&
+    !!path.trim() &&
+    !isAbsolute(path) &&
+    !path.split(/[\\/]/).includes('..')
+  );
+}
+
+/** Que el entorno de un repositorio (del archivo o de la app) se pueda ejecutar. */
+export function checkEnvironment(
+  repo: string,
+  env: EnvironmentsConfig['environments'][string],
+  services: EnvironmentsConfig['services'],
+): void {
+  const at = `environments["${repo}"]`;
+  if (!Array.isArray(env.composeFiles) || env.composeFiles.length === 0)
+    fail(`${at}.composeFiles es obligatorio`);
+  if (!Array.isArray(env.ports)) fail(`${at}.ports es obligatorio`);
+  for (const port of env.ports) {
+    if (!port.name || (!port.env && !(port.service && port.container)))
+      fail(
+        `${at}.ports: cada puerto necesita name y env, o service y container`,
+      );
+  }
+  if (env.dependenciesOnlyForReading && !env.dependencyCache?.length)
+    fail(
+      `${at}.dependenciesOnlyForReading necesita dependencyCache: sin la caché no hay de dónde sacar las dependencias`,
+    );
+  // `from` sale de la carpeta de secretos del proyecto y `to` cae en el worktree: ninguna puede apuntar fuera.
+  for (const file of env.files ?? []) {
+    if (!inside(file?.from) || !inside(file?.to))
+      fail(`${at}.files: from y to deben ser rutas relativas, sin «..»`);
+  }
+  // Son rutas dentro del worktree: una que salga de él copiaría o borraría archivos ajenos.
+  for (const entry of env.dependencyCache ?? []) {
+    if (!inside(entry?.dir) || !inside(entry?.lock))
+      fail(
+        `${at}.dependencyCache: dir y lock deben ser rutas relativas dentro del repositorio`,
+      );
+  }
+  if (env.database && !services[env.database.service])
+    fail(
+      `${at}.database usa el servicio «${env.database.service}», que no está en services`,
+    );
+}
+
+const fromFile = new WeakMap<
+  RunnerConfig['environment'],
+  EnvironmentsConfig['environments']
+>();
+
+/**
+ * Los entornos que trae el trabajo (los de la app) reemplazan a los del archivo para esos repositorios; el que no venga
+ * vuelve al del archivo. Se cambia el mismo objeto que mira `Environments`.
+ */
+export function applyEnvironments(
+  environment: RunnerConfig['environment'],
+  payload: JobPayload,
+): void {
+  const original = fromFile.get(environment) ?? { ...environment.environments };
+  fromFile.set(environment, original);
+  for (const { fullName } of [payload.repo, ...(payload.context ?? [])]) {
+    const own = payload.environments?.[fullName];
+    if (own) checkEnvironment(fullName, own, environment.services);
+    const next = own ?? original[fullName];
+    if (next) environment.environments[fullName] = next;
+    else delete environment.environments[fullName];
+  }
+}
+
 function environmentFrom(
   raw: Record<string, unknown>,
 ): RunnerConfig['environment'] {
@@ -335,40 +407,8 @@ function environmentFrom(
   )
     fail('portRange debe ser [desde, hasta] con puertos entre 1025 y 65535');
 
-  for (const [repo, env] of Object.entries(environments)) {
-    if (!Array.isArray(env.composeFiles) || env.composeFiles.length === 0)
-      fail(`environments["${repo}"].composeFiles es obligatorio`);
-    if (!Array.isArray(env.ports))
-      fail(`environments["${repo}"].ports es obligatorio`);
-    for (const port of env.ports) {
-      if (!port.name || (!port.env && !(port.service && port.container)))
-        fail(
-          `environments["${repo}"].ports: cada puerto necesita name y env, o service y container`,
-        );
-    }
-    if (env.dependenciesOnlyForReading && !env.dependencyCache?.length)
-      fail(
-        `environments["${repo}"].dependenciesOnlyForReading necesita dependencyCache: sin la caché no hay de dónde sacar las dependencias`,
-      );
-    // Son rutas dentro del worktree: una que salga de él copiaría o borraría archivos ajenos.
-    for (const entry of env.dependencyCache ?? []) {
-      for (const path of [entry?.dir, entry?.lock]) {
-        if (
-          typeof path !== 'string' ||
-          !path.trim() ||
-          isAbsolute(path) ||
-          path.split(/[\/]/).includes('..')
-        )
-          fail(
-            `environments["${repo}"].dependencyCache: dir y lock deben ser rutas relativas dentro del repositorio`,
-          );
-      }
-    }
-    if (env.database && !services[env.database.service])
-      fail(
-        `environments["${repo}"].database usa el servicio «${env.database.service}», que no está en services`,
-      );
-  }
+  for (const [repo, env] of Object.entries(environments))
+    checkEnvironment(repo, env, services);
 
   const idle = Number(raw.environmentIdleMinutes ?? 120);
   return {

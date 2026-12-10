@@ -1179,6 +1179,24 @@ export class ExecutionsService {
     return this.jobs.save(job);
   }
 
+  /** Lo que se le entrega al runner: el trabajo más los entornos de sus repositorios que estén en la app. */
+  async withEnvironments(payload: JobPayload): Promise<JobPayload> {
+    const environments: Record<string, object> = {};
+    for (const { fullName } of [payload.repo, ...(payload.context ?? [])]) {
+      try {
+        const environment = await this.recipes?.environmentOf(fullName);
+        if (environment) environments[fullName] = environment;
+      } catch (error) {
+        this.logger.warn(
+          `The environment of ${fullName} could not be read: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+    }
+    return Object.keys(environments).length > 0
+      ? { ...payload, environments }
+      : payload;
+  }
+
   /** La verificación del proyecto antes de publicar; si no se puede leer se publica sin ella (el aviso queda en el log). */
   private async verifyOf(repo: string): Promise<string | null> {
     try {

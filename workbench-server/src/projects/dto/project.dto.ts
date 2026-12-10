@@ -9,6 +9,7 @@ import {
 } from 'class-validator';
 import {
   MAX_ARCHITECTURE_RULES,
+  MAX_ENVIRONMENT,
   MAX_PROJECT_NAME,
   MAX_RECIPE_CONTENT,
   MAX_RECIPE_DEPENDENCIES,
@@ -67,6 +68,12 @@ export class UpdateProjectDto {
   @IsString()
   @MaxLength(MAX_VERIFY_COMMAND)
   verifyCommand?: string;
+
+  /** El entorno de pruebas, en JSON; vacío para quitarlo. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(MAX_ENVIRONMENT)
+  environment?: string;
 }
 
 export class CreateProjectDto extends UpdateProjectDto {
@@ -98,6 +105,7 @@ export class ProjectResponseDto {
   runnerEnvironment!: string | null;
   architectureRules!: string;
   verifyCommand!: string | null;
+  environment!: string | null;
   createdAt!: Date;
   updatedAt!: Date;
 }

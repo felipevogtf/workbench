@@ -47,6 +47,17 @@ function validLink(control: AbstractControl): ValidationErrors | null {
   return !url || LINK_PATTERN.test(url) ? null : { link: true };
 }
 
+/** Vacío o un objeto JSON; el resto lo comprueba el servidor al guardar. */
+function validJson(control: AbstractControl): ValidationErrors | null {
+  const text = String(control.value ?? '').trim();
+  if (!text) return null;
+  try {
+    return typeof JSON.parse(text) === 'object' ? null : { json: true };
+  } catch {
+    return { json: true };
+  }
+}
+
 /**
  * Crea (`/projects/new`) o edita (`/projects/:id/edit`) un proyecto: un repositorio con su receta (Markdown, con vista previa),
  * de quién depende, sus reglas de arquitectura y su verificación. Es una página, no un diálogo: la receta y las reglas son textos largos.
@@ -95,6 +106,7 @@ export class ProjectFormPage {
     runnerEnvironment: ['', [Validators.maxLength(100)]],
     architectureRules: ['', [Validators.maxLength(10_000)]],
     verifyCommand: ['', [Validators.maxLength(500), Validators.pattern(/^[^\r\n]*$/)]],
+    environment: ['', [Validators.maxLength(20_000), validJson]],
   });
 
   protected readonly isEdit = computed(() => !!this.id());
@@ -153,6 +165,7 @@ export class ProjectFormPage {
           runnerEnvironment: value.runnerEnvironment.trim(),
           architectureRules: value.architectureRules.trim(),
           verifyCommand: value.verifyCommand.trim(),
+          environment: value.environment.trim(),
         },
         this.project(),
       );
@@ -178,6 +191,7 @@ export class ProjectFormPage {
       runnerEnvironment: project?.runnerEnvironment ?? '',
       architectureRules: project?.architectureRules ?? '',
       verifyCommand: project?.verifyCommand ?? '',
+      environment: project?.environment ?? '',
     });
     // El repositorio identifica el proyecto: al editar no se cambia.
     if (project) this.form.controls.repo.disable();
@@ -211,6 +225,10 @@ export class ProjectFormPage {
 
   protected verifyInvalid(): boolean {
     return this.form.controls.verifyCommand.invalid;
+  }
+
+  protected environmentInvalid(): boolean {
+    return this.form.controls.environment.invalid;
   }
 
   protected contentInvalid(): boolean {

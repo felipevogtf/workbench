@@ -38,6 +38,7 @@ export class TypeOrmProjectRepository implements ProjectRepositoryPort {
       runner_environment: project.runnerEnvironment,
       architecture_rules: project.architectureRules,
       verify_command: project.verifyCommand,
+      environment: project.environment,
     });
     return this.toDomain(saved);
   }
@@ -58,6 +59,7 @@ export class TypeOrmProjectRepository implements ProjectRepositoryPort {
       runnerEnvironment: orm.runner_environment,
       architectureRules: orm.architecture_rules,
       verifyCommand: orm.verify_command,
+      environment: orm.environment,
       createdAt: orm.created_at,
       updatedAt: orm.updated_at,
     });

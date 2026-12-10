@@ -72,7 +72,10 @@ export class AgentExecutor implements Executor {
     const secrets =
       job.kind === 'cleanup' || job.kind === 'publish'
         ? []
-        : await this.secretsFor(repos.map((repo) => repo.fullName));
+        : await this.secretsFor(
+            repos.map((repo) => repo.fullName),
+            payload,
+          );
 
     await this.ensureStarted();
     const reply = await this.request(
@@ -132,11 +135,16 @@ export class AgentExecutor implements Executor {
    * Los archivos de secretos que necesitan los entornos de estos repos, leídos por el runner (el agente no puede leer la
    * carpeta de secretos): solo los del trabajo, no los de todos los proyectos.
    */
-  private async secretsFor(fullNames: string[]): Promise<SecretFile[]> {
+  private async secretsFor(
+    fullNames: string[],
+    payload: RunnerJob['payload'],
+  ): Promise<SecretFile[]> {
     const root = this.config.environment.secretsDir;
     const files: SecretFile[] = [];
     for (const fullName of fullNames) {
-      const env = this.config.environment.environments[fullName];
+      const env =
+        payload.environments?.[fullName] ??
+        this.config.environment.environments[fullName];
       if (!env || env.enabled === false) continue;
       const name = fullName.split('/')[1] ?? fullName;
       const dir = resolve(root, name);

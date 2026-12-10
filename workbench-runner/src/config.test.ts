@@ -2,7 +2,13 @@ import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
-import { DEFAULT_CONFIG, effectiveTools, loadConfig } from './config';
+import {
+  applyEnvironments,
+  DEFAULT_CONFIG,
+  effectiveTools,
+  loadConfig,
+} from './config';
+import type { EnvironmentConfig } from './environment';
 import { tempDir } from './test-helpers';
 
 function configFile(content: unknown): string {
@@ -204,5 +210,46 @@ describe('effectiveTools with a free terminal', () => {
     assert.deepEqual(effectiveTools(['Bash(git log:*)', 'Edit'], ['Bash']), [
       'Bash(git log:*)',
     ]);
+  });
+});
+
+describe('applyEnvironments', () => {
+  const file = { composeFiles: ['archivo.yml'], ports: [] };
+  const app = { composeFiles: ['app.yml'], ports: [] };
+  const environment = () => ({
+    secretsDir: '/s',
+    portRange: [20000, 29999] as [number, number],
+    idleMinutes: 1,
+    services: {},
+    environments: { 'acme/web': file },
+  });
+  const payload = (environments?: Record<string, EnvironmentConfig>) => ({
+    agent: null,
+    prompt: '',
+    repo: { sshUrl: 'x', fullName: 'acme/web' },
+    branch: 'b',
+    ...(environments ? { environments } : {}),
+  });
+
+  it('uses the one of the job and goes back to the file when it no longer comes', () => {
+    const config = environment();
+    applyEnvironments(config, payload({ 'acme/web': app }));
+    assert.deepEqual(config.environments['acme/web'], app);
+    applyEnvironments(config, payload());
+    assert.deepEqual(config.environments['acme/web'], file);
+  });
+
+  it('never lets the app read a secret outside the folder of the project', () => {
+    for (const from of ['../../.ssh/id_rsa', '/etc/passwd'])
+      assert.throws(
+        () =>
+          applyEnvironments(
+            environment(),
+            payload({
+              'acme/web': { ...app, files: [{ from, to: '.env' }] },
+            }),
+          ),
+        /rutas relativas/,
+      );
   });
 });

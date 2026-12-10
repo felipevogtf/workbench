@@ -16,6 +16,7 @@ const project = (repo: string, extra: Partial<Project> = {}): Project => ({
   runnerEnvironment: null,
   architectureRules: '',
   verifyCommand: null,
+  environment: null,
   createdAt: '2026-10-26T00:00:00Z',
   updatedAt: '2026-10-26T00:00:00Z',
   ...extra,
@@ -32,6 +33,7 @@ const input = (repo: string): ProjectInput => ({
   runnerEnvironment: '',
   architectureRules: '',
   verifyCommand: '',
+  environment: '',
 });
 
 const changesOf = (value: ProjectInput): Omit<ProjectInput, 'repo'> => {
