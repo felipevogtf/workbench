@@ -2,7 +2,7 @@
 
 Plan del punto 1 de [sandbox-y-capacidades.md](sandbox-y-capacidades.md), escrito el 2026-12-10.
 
-**Estado:** fases 0, 1, 2, 6 y 7 hechas y en uso (2026-12-10). Falta probar las fases 1 y 2 con una ejecución real. La fase 3 está programada, sin desplegar. Siguen las fases 4 y 5.
+**Estado:** fases 0, 1, 2, 6 y 7 hechas y en uso (2026-12-10). Falta probar las fases 1 y 2 con una ejecución real. La fase 3 está desplegada y probada. Siguen las fases 4 y 5.
 
 **Objetivo:** que los agentes del runner (desarrollador, revisor, revisión final y, más adelante, el chat del organizador) tengan una terminal
 libre, para dejar de programar en el runner cómo se levanta cada proyecto y qué comandos puede correr el agente, sin que puedan leer las
@@ -218,7 +218,9 @@ Recién aquí el agente recibe la terminal. Todo lo anterior es lo que la hace s
 **Hecha cuando:** en una ejecución real, el desarrollador corre un comando que nunca estuvo en ninguna lista (por ejemplo `npx` o un comando
 dentro del contenedor que no sea `exec`) sin tocar configuración, y el revisor prueba una ruta con `curl` directo.
 
-**Programada (2026-12-10), sin desplegar.** Como dice arriba, con estas diferencias:
+**Desplegada el 2026-12-10.** Probada en la distro con Claude de verdad y un repositorio de mentira: el desarrollador corrió `npx`,
+`docker ps` y `curl` sin estar en ninguna lista, no pudo leer las llaves del runner, el runner recibió su commit y descartó el que hizo
+el revisor. Como dice arriba, con estas diferencias:
 
 - La terminal libre es el valor por defecto **solo si el agente es otro usuario** (`agent.command`). Un runner sin esa separación sigue
   con la lista cerrada, aunque el servidor pida `Bash`.
