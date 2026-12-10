@@ -278,6 +278,9 @@ justifica. Quedó así (2026-12-10):
 - Es una casilla de cada agente en la app (`Bash(aws:*)`): la tienen marcada quien crea los tickets, los desarrolladores y los
   revisores. Sin ella el agente corre sin los perfiles (`AWS_CONFIG_FILE=/dev/null`). No es una barrera contra un agente con terminal que
   vaya a leer `~/.aws` a propósito.
+- **El chat de una tarea (Gloria)** corre en el servidor, que no tiene llaves: su `aws` (`docker/aws-runner.js`) le pide la consulta al
+  runner, que la corre en el PC aunque esté ejecutando otra cosa. El runner solo acepta lecturas de `logs` y `cloudwatch`
+  (`commands.ts`). Sin runner conectado, ella lo dice.
 - Quitar el acceso del todo: borrar el usuario `ai-agent` en la cuenta.
 
 **Hecha cuando:** en una ejecución real el agente lee logs con `aws logs` sin que la tarea le explique cómo.
