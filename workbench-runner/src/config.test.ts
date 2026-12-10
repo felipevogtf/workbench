@@ -66,6 +66,9 @@ describe('loadConfig', () => {
     assert.ok(isolated.allowedTools.review.includes('Bash'));
     assert.ok(!isolated.allowedTools.chat.includes('Bash'));
     assert.ok(!isolated.allowedTools.tickets.includes('Bash'));
+    for (const kind of ['tickets', 'develop', 'review', 'chat'] as const)
+      assert.ok(isolated.allowedTools[kind].includes('Bash(aws:*)'));
+    assert.ok(!same.allowedTools.tickets.includes('Bash(aws:*)'));
     assert.ok(!same.allowedTools.develop.includes('Bash'));
   });
 

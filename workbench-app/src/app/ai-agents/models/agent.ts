@@ -130,7 +130,7 @@ export const MODULE_TOOLS: Record<AgentModule, readonly string[]> = {
   chat: ['Read', 'Grep', 'Glob', 'Bash(git diff:*)', 'Bash(git log:*)', 'Bash(git show:*)'],
   'auto-reply': ['Read'],
   // prettier-ignore
-  'task-tickets': ['Read', 'Grep', 'Glob', 'Bash(git log:*)', 'Bash(git show:*)', 'Bash(git diff:*)', 'Bash(git branch -r:*)', 'Bash(git ls-tree:*)'],
-  'task-developer': ['Read', 'Grep', 'Glob', 'Edit', 'Write', 'Bash'],
-  'task-reviewer': ['Read', 'Grep', 'Glob', 'Bash'],
+  'task-tickets': ['Read', 'Grep', 'Glob', 'Bash(git log:*)', 'Bash(git show:*)', 'Bash(git diff:*)', 'Bash(git branch -r:*)', 'Bash(git ls-tree:*)', 'Bash(aws:*)'],
+  'task-developer': ['Read', 'Grep', 'Glob', 'Edit', 'Write', 'Bash', 'Bash(aws:*)'],
+  'task-reviewer': ['Read', 'Grep', 'Glob', 'Bash', 'Bash(aws:*)'],
 };

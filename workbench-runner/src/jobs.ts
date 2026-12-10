@@ -1,7 +1,12 @@
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { probeUsage, runClaude } from './claude';
-import { effectiveTools, type RunnerConfig, applyEnvironments } from './config';
+import {
+  effectiveTools,
+  type RunnerConfig,
+  applyEnvironments,
+  AWS_TOOL,
+} from './config';
 import { awsNotice } from './aws';
 import { environmentTools, type Environments } from './environment';
 import { git } from './git';
@@ -166,6 +171,12 @@ async function cleanUp(job: RunnerJob, context: JobContext): Promise<void> {
   );
 }
 
+/** Un agente sin la casilla de AWS corre sin sus perfiles: `aws` no encuentra ninguna llave. */
+const NO_AWS = {
+  AWS_CONFIG_FILE: '/dev/null',
+  AWS_SHARED_CREDENTIALS_FILE: '/dev/null',
+};
+
 async function runJobSteps(
   job: RunnerJob,
   context: JobContext,
@@ -303,6 +314,10 @@ async function runJobSteps(
     }
   }
   watch.lap('codegraph');
+  const aws = effectiveTools(
+    agent.allowedTools,
+    context.config.allowedTools[job.kind],
+  ).includes(AWS_TOOL);
   const prompt =
     (graphed.length > 0 ? codegraphNotice(graphed) : '') +
     payload.prompt.replace(
@@ -312,10 +327,7 @@ async function runJobSteps(
     ) +
     submoduleNotice(submodules, job.kind) +
     (environment?.notice ?? '') +
-    // Solo a quien tiene terminal libre: sin ella no puede correr `aws`.
-    (context.config.allowedTools[job.kind].includes('Bash')
-      ? await awsNotice()
-      : '') +
+    (aws ? await awsNotice() : '') +
     (alsoUp.length > 0
       ? `
 
@@ -364,7 +376,7 @@ También se levantaron los entornos de ${alsoUp.join(', ')}, solo para que sus d
       addDirs: consult.map((other) => other.dir),
       prompt,
       cwd: workspace.dir,
-      env: environment?.processEnv,
+      env: { ...environment?.processEnv, ...(aws ? {} : NO_AWS) },
       timeoutMs: context.config.timeoutMinutes[job.kind] * 60_000,
       maxBudgetUsd: context.config.maxBudgetUsd,
       onLog: context.onLog,

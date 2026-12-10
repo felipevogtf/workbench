@@ -84,10 +84,10 @@ describe('Agent', () => {
   it('gives the execution developer and reviewer a free terminal, and only the developer edits', () => {
     expect(
       Agent.create({ ...valid, module: 'task-developer' }).allowedTools,
-    ).toEqual(['Read', 'Grep', 'Glob', 'Edit', 'Write', 'Bash']);
+    ).toEqual(['Read', 'Grep', 'Glob', 'Edit', 'Write', 'Bash', 'Bash(aws:*)']);
     expect(
       Agent.create({ ...valid, module: 'task-reviewer' }).allowedTools,
-    ).toEqual(['Read', 'Grep', 'Glob', 'Bash']);
+    ).toEqual(['Read', 'Grep', 'Glob', 'Bash', 'Bash(aws:*)']);
 
     for (const tool of ['Edit', 'Write']) {
       expect(() =>

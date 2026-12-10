@@ -147,11 +147,17 @@ export const DEFAULT_CONFIG = {
 
 export const CONFIG_FILE = 'runner.config.json';
 
+/** Consultar AWS. Qué puede hacer ahí lo deciden las llaves que tenga el usuario del agente. */
+export const AWS_TOOL = 'Bash(aws:*)';
+
 /** La terminal libre: solo por defecto cuando el agente es otro usuario, sin llaves ni token. */
 const FREE_TOOLS = {
-  develop: ['Read', 'Grep', 'Glob', 'Edit', 'Write', 'Bash'],
-  review: ['Read', 'Grep', 'Glob', 'Bash'],
-  final: ['Read', 'Grep', 'Glob', 'Bash'],
+  develop: ['Read', 'Grep', 'Glob', 'Edit', 'Write', 'Bash', AWS_TOOL],
+  review: ['Read', 'Grep', 'Glob', 'Bash', AWS_TOOL],
+  final: ['Read', 'Grep', 'Glob', 'Bash', AWS_TOOL],
+  // Lucy no tiene terminal: solo suma consultar AWS.
+  tickets: [...DEFAULT_CONFIG.allowedTools.tickets, AWS_TOOL],
+  chat: [...DEFAULT_CONFIG.allowedTools.chat, AWS_TOOL],
 };
 
 /** Las herramientas que un agente puede usar de verdad: las que pide el servidor y el runner permite. */

@@ -49,11 +49,22 @@ export const MODULE_TOOLS: Record<AgentModule, readonly string[]> = {
     'Bash(git diff:*)',
     'Bash(git branch -r:*)',
     'Bash(git ls-tree:*)',
+    // Para mirar los errores reales antes de armar los tickets; las llaves que tiene el PC son de solo lectura.
+    'Bash(aws:*)',
   ],
   // Escribe código y tiene terminal libre: corre en el PC como un usuario sin llaves ni token. No hace push: lo hace el runner.
-  'task-developer': ['Read', 'Grep', 'Glob', 'Edit', 'Write', 'Bash'],
+  // `Bash(aws:*)` aparte de la terminal: sin ella el agente corre sin las llaves de AWS.
+  'task-developer': [
+    'Read',
+    'Grep',
+    'Glob',
+    'Edit',
+    'Write',
+    'Bash',
+    'Bash(aws:*)',
+  ],
   // Revisa con la misma terminal, sin editar (el runner descarta lo que deje).
-  'task-reviewer': ['Read', 'Grep', 'Glob', 'Bash'],
+  'task-reviewer': ['Read', 'Grep', 'Glob', 'Bash', 'Bash(aws:*)'],
   // Redacta respuestas en Slack con el estilo del usuario: no necesita el código ni nada del disco.
   'auto-reply': ['Read'],
   // El chat conversa sobre el código de una PR: puede leerlo y comparar ramas, nada más.
