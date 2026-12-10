@@ -2,6 +2,7 @@ import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { probeUsage, runClaude } from './claude';
 import { effectiveTools, type RunnerConfig, applyEnvironments } from './config';
+import { awsNotice } from './aws';
 import { environmentTools, type Environments } from './environment';
 import { git } from './git';
 import { clearScratch, ignoreScratch } from './scratch';
@@ -311,6 +312,10 @@ async function runJobSteps(
     ) +
     submoduleNotice(submodules, job.kind) +
     (environment?.notice ?? '') +
+    // Solo a quien tiene terminal libre: sin ella no puede correr `aws`.
+    (context.config.allowedTools[job.kind].includes('Bash')
+      ? await awsNotice()
+      : '') +
     (alsoUp.length > 0
       ? `
 

@@ -2,7 +2,7 @@
 
 Plan del punto 1 de [sandbox-y-capacidades.md](sandbox-y-capacidades.md), escrito el 2026-12-10.
 
-**Estado:** fases 0, 1, 2, 6 y 7 hechas y en uso (2026-12-10). Falta probar las fases 1 y 2 con una ejecución real. La fase 3 está desplegada y probada. De la fase 4, los pasos 1 a 3 están desplegados. Siguen los pasos 4 y 5 de la fase 4, y la fase 5.
+**Estado:** fases 0, 1, 2, 6 y 7 hechas y en uso (2026-12-10). Falta probar las fases 1 y 2 con una ejecución real. La fase 3 está desplegada y probada. De la fase 4, los pasos 1 a 3 están desplegados. La fase 5 (AWS) está desplegada. Siguen los pasos 4 y 5 de la fase 4.
 
 **Objetivo:** que los agentes del runner (desarrollador, revisor, revisión final y, más adelante, el chat del organizador) tengan una terminal
 libre, para dejar de programar en el runner cómo se levanta cada proyecto y qué comandos puede correr el agente, sin que puedan leer las
@@ -262,21 +262,19 @@ de esta fase.
 **Hecha cuando:** miseguridad-web se levanta en una ejecución real desde su receta en la app, sin entrada en `runner.config.json`, y un
 proyecto nuevo queda configurado con el agente de puesta en marcha sin escribir el script a mano.
 
-## Fase 5: capacidades (herramientas)
+## Fase 5: AWS CloudWatch de solo lectura
 
-Las herramientas se configuran en la app, sin programar. Empezar por AWS CloudWatch de solo lectura.
+Se descartó la idea anterior (herramientas configurables en la app, con instalación y credenciales): para una sola herramienta no se
+justifica. Quedó así (2026-12-10):
 
-1. **Servidor y app:** una capacidad tiene nombre, comando de instalación, comando para comprobar que está, credencial (del módulo
-   `credentials`, que ya las guarda cifradas), texto para el prompt, y a qué agentes se da. Reemplaza a las casillas de comandos `Bash` de
-   `tools-picker`.
-2. **Runner:** instala cada capacidad **como `agent`, en su usuario** (AWS CLI v2 se instala en `~/.local` sin root), y reporta en `hello` cuáles
-   tiene. Al lanzar `claude`, le pasa las variables de la credencial de las capacidades del agente.
-3. **Credenciales que el agente no debe ver:** un servidor MCP que lance `claude` corre como `agent` y vería su credencial. Para esconderla,
-   el MCP tiene que correr como `wb-runner` y el agente usarlo por HTTP en la máquina. Solo hace falta para credenciales que importan; para
-   CloudWatch de solo lectura basta la CLI.
+- AWS CLI instalada en el usuario `agent` (`~/.local`), una sola, con los perfiles `melon`, `sercom` y `gl` en `/home/agent/.aws`.
+- En cada cuenta, un usuario IAM `ai-agent` con solo `CloudWatchReadOnlyAccess`: el solo lectura lo garantiza AWS. Probado: lee los
+  logs; crear un log group y listar S3 se rechazan.
+- El runner le avisa en el prompt, a quien tiene terminal libre, qué perfiles hay (`aws.ts`). Sumar o quitar una cuenta es editar
+  `~/.aws` del agente.
+- Quitar el acceso: borrar el usuario `ai-agent` en la cuenta.
 
-**Hecha cuando:** se crea la capacidad «AWS CloudWatch» en la app, se le da al desarrollador, y en una ejecución el agente lee logs con `aws
-logs` sin que se haya tocado código ni `runner.config.json`.
+**Hecha cuando:** en una ejecución real el agente lee logs con `aws logs` sin que la tarea le explique cómo.
 
 ## Fase 6: detener una ejecución de verdad
 
