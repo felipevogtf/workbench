@@ -2,7 +2,7 @@
 
 Plan del punto 1 de [sandbox-y-capacidades.md](sandbox-y-capacidades.md), escrito el 2026-12-10.
 
-**Estado:** fases 0, 1, 2, 6 y 7 hechas y en uso (2026-12-10). Falta probar las fases 1 y 2 con una ejecución real. La fase 3 está desplegada y probada. De la fase 4, los pasos 1 a 3 están programados, sin desplegar. Siguen los pasos 4 y 5 de la fase 4, y la fase 5.
+**Estado:** fases 0, 1, 2, 6 y 7 hechas y en uso (2026-12-10). Falta probar las fases 1 y 2 con una ejecución real. La fase 3 está desplegada y probada. De la fase 4, los pasos 1 a 3 están desplegados. Siguen los pasos 4 y 5 de la fase 4, y la fase 5.
 
 **Objetivo:** que los agentes del runner (desarrollador, revisor, revisión final y, más adelante, el chat del organizador) tengan una terminal
 libre, para dejar de programar en el runner cómo se levanta cada proyecto y qué comandos puede correr el agente, sin que puedan leer las
@@ -245,7 +245,7 @@ El script de cada proyecto pasa de `runner.config.json` a la app, junto a su rec
 5. **Entorno bajo demanda:** el agente pide el entorno con un comando (`wb-entorno`) que avisa al runner; el runner asigna puertos, entrega
    los secretos y corre el script, una vez por ejecución. Si ningún ticket lo pide, no se levanta. (Detalle por diseñar.)
 
-**Pasos 1 a 3 programados (2026-12-10), sin desplegar:**
+**Pasos 1 a 3 desplegados el 2026-12-10:**
 
 - Cada proyecto tiene un campo «Entorno de pruebas»: el JSON de su entrada de `environments`, tal cual (un editor de texto, no un
   formulario por campo).
@@ -253,7 +253,7 @@ El script de cada proyecto pasa de `runner.config.json` a la app, junto a su rec
 - El runner lo usa en lugar del de su archivo, con las mismas comprobaciones, más una: `files` no puede salirse de la carpeta de secretos
   del proyecto.
 - Los `services` (las bases de datos) y los secretos siguen en el runner.
-- Falta copiar a la app las entradas que hoy están en `runner.config.json` (son nueve).
+- Las entradas de ocho proyectos ya están copiadas en la app. `sercom-global-web` no tiene proyecto en la app y sigue usando el archivo.
 
 **Sin login, a propósito:** la app no tiene login (solo Tailscale) y con recetas ejecutables quien llegue a ella podría hacer correr comandos
 como `agent` en el PC. Se acepta porque la app es privada y solo la usa su dueño (decidido el 2026-12-10). Si eso cambia, poner login antes
