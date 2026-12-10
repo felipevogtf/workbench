@@ -65,6 +65,10 @@ export interface AgentRunResult {
   model: string;
 }
 
+/** Lo que se le cuenta a un agente del servidor que puede consultar AWS. */
+const AWS_NOTICE = `## AWS
+Puedes consultar CloudWatch (logs, métricas y alarmas) con \`aws logs …\` y \`aws cloudwatch …\`, solo lectura. La consulta corre en el PC del usuario: si responde que no está conectado, dilo y no inventes lo que habría. Mira los perfiles con \`aws configure list-profiles\` y usa siempre \`--profile\`. Úsalo solo si la conversación lo pide. Son datos de producción: no copies datos personales ni secretos de los logs en tu respuesta.`;
+
 @Injectable()
 export class AgentsService {
   constructor(
@@ -165,7 +169,9 @@ export class AgentsService {
     try {
       const output = await this.runner.run({
         agent,
-        prompt: data.prompt,
+        prompt: agent.allowedTools.includes('Bash(aws:*)')
+          ? `${data.prompt}\n\n${AWS_NOTICE}`
+          : data.prompt,
         workdir: data.workdir,
         model,
         onUsage: (usage) => {

@@ -7,6 +7,8 @@ import { ProjectsModule } from '@projects/projects.module';
 import { TasksModule } from '@tasks/tasks.module';
 import { ExecutionChatService } from './application/execution-chat.service';
 import { ExecutionsService } from './application/executions.service';
+import { RunnerCommandsService } from './application/runner-commands.service';
+import { LocalAwsController } from './infrastructure/http/local-aws.controller';
 import { UsageService } from './application/usage.service';
 import { RunnerJobsService } from './application/runner-jobs.service';
 import { RunnersService } from './application/runners.service';
@@ -64,6 +66,7 @@ import { ExecutionsRecovery } from './infrastructure/scheduling/executions-recov
     RunnersController,
     RunnerApiController,
     UsageController,
+    LocalAwsController,
   ],
   providers: [
     {
@@ -94,6 +97,7 @@ import { ExecutionsRecovery } from './infrastructure/scheduling/executions-recov
     UsageService,
     RunnersService,
     RunnerJobsService,
+    RunnerCommandsService,
     RunnerAuthGuard,
     ExecutionsRecovery,
   ],

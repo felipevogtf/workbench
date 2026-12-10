@@ -4,6 +4,7 @@ import { homedir } from 'node:os';
 import { resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { ServerApi } from './api';
+import { serveCommands } from './commands';
 import { acquireLock } from './lock';
 import { install, remove, userStartupDir } from './windows';
 import { loadConfig } from './config';
@@ -176,8 +177,9 @@ async function main(): Promise<number> {
       config.agent,
       new Sources(config.workDir, config.remoteOverrides),
     );
+    const api = new ServerApi(config.serverUrl, config.token);
     const worker = new Worker(
-      new ServerApi(config.serverUrl, config.token),
+      api,
       config,
       workspaces,
       console.log,
@@ -185,10 +187,15 @@ async function main(): Promise<number> {
       undefined,
       executor,
     );
+    const stopping = new AbortController();
     const stop = () => {
       console.log('\nDeteniendo…');
+      stopping.abort();
       worker.stop();
     };
+    // Las consultas de AWS del servidor, solo si el agente es otro usuario: son sus llaves, no las del runner.
+    if (config.agent.command.length > 0)
+      void serveCommands(api, config.agent.command, stopping.signal);
     process.on('SIGINT', stop);
     process.on('SIGTERM', stop);
     console.log(

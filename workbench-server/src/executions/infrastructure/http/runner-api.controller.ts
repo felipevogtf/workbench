@@ -8,12 +8,17 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import type { Response } from 'express';
+import {
+  RunnerCommand,
+  RunnerCommandsService,
+} from '@executions/application/runner-commands.service';
 import { RunnerJobsService } from '@executions/application/runner-jobs.service';
 import { RunnersService } from '@executions/application/runners.service';
 import { UsageService } from '@executions/application/usage.service';
 import { parseLimits } from '@executions/domain/usage';
 import { Runner } from '@executions/domain/entities/runner.entity';
 import {
+  RunnerCommandResultDto,
   RunnerHeartbeatDto,
   RunnerHelloDto,
   RunnerJobDto,
@@ -33,7 +38,27 @@ export class RunnerApiController {
     private readonly runners: RunnersService,
     private readonly jobs: RunnerJobsService,
     private readonly usage: UsageService,
+    private readonly commands: RunnerCommandsService,
   ) {}
+
+  /** Espera por una consulta de un agente del servidor. 204 si no hubo ninguna. */
+  @Post('commands/claim')
+  async claimCommand(
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<RunnerCommand | undefined> {
+    const command = await this.commands.claim();
+    response.status(command ? 200 : 204);
+    return command ?? undefined;
+  }
+
+  @Post('commands/:id/result')
+  @HttpCode(204)
+  finishCommand(
+    @Param('id') id: string,
+    @Body() dto: RunnerCommandResultDto,
+  ): void {
+    this.commands.complete(id, { code: dto.code, output: dto.output });
+  }
 
   /** El runner se presenta al arrancar. */
   @Post('hello')

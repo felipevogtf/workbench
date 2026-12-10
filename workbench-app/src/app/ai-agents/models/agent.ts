@@ -126,7 +126,8 @@ export function agentLabel(agent: Pick<Agent, 'name' | 'displayName'>): string {
 export const MODULE_TOOLS: Record<AgentModule, readonly string[]> = {
   'pr-review': ['Read', 'Grep', 'Glob', 'Bash(git diff:*)', 'Bash(git log:*)', 'Bash(git show:*)'],
   planner: ['Read', 'Grep', 'Glob', 'Bash(git log:*)', 'Bash(git show:*)'],
-  'task-chat': ['Read', 'Grep', 'Glob', 'Bash(git log:*)', 'Bash(git show:*)'],
+  // prettier-ignore
+  'task-chat': ['Read', 'Grep', 'Glob', 'Bash(git log:*)', 'Bash(git show:*)', 'Bash(aws:*)'],
   chat: ['Read', 'Grep', 'Glob', 'Bash(git diff:*)', 'Bash(git log:*)', 'Bash(git show:*)'],
   'auto-reply': ['Read'],
   // prettier-ignore

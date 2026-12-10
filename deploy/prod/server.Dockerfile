@@ -24,6 +24,9 @@ ENV PATH=/home/node/.local/bin:$PATH
 COPY docker/copilot-node.sh /usr/local/bin/copilot-node
 RUN chmod 755 /usr/local/bin/copilot-node
 ENV COPILOT_BIN=/usr/local/bin/copilot-node
+# `aws` para los agentes que lo tengan marcado: no hay llaves aquí, la consulta la corre el runner en el PC del usuario.
+COPY docker/aws-runner.js /usr/local/bin/aws
+RUN chmod 755 /usr/local/bin/aws
 
 ENV NODE_ENV=production \
     USE_BUILTIN_RIPGREP=0 \

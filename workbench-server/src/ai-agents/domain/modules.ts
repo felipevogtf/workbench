@@ -37,7 +37,15 @@ export const MODULE_TOOLS: Record<AgentModule, readonly string[]> = {
   ],
   planner: ['Read', 'Grep', 'Glob', 'Bash(git log:*)', 'Bash(git show:*)'],
   // El chat de una tarea ayuda a afinar su plan: lee el código de sus repos para verificarlo.
-  'task-chat': ['Read', 'Grep', 'Glob', 'Bash(git log:*)', 'Bash(git show:*)'],
+  // Con `Bash(aws:*)` puede consultar CloudWatch a través del runner, si está conectado.
+  'task-chat': [
+    'Read',
+    'Grep',
+    'Glob',
+    'Bash(git log:*)',
+    'Bash(git show:*)',
+    'Bash(aws:*)',
+  ],
   // Los agentes de la ejecución de tareas corren en el PC del usuario (runner), no en el servidor. El
   // runner además recorta esta lista con la suya: nunca usa más de lo que esta le permite.
   'task-tickets': [

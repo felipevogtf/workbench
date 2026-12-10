@@ -78,6 +78,23 @@ export class ServerApi {
     });
   }
 
+  /** Espera por una consulta de un agente del servidor; `null` si no hubo ninguna. */
+  async claimCommand(): Promise<{ id: string; args: string[] } | null> {
+    const response = await this.post(
+      '/runner/commands/claim',
+      {},
+      CLAIM_TIMEOUT_MS,
+    );
+    return (response as { id: string; args: string[] } | undefined) ?? null;
+  }
+
+  async finishCommand(
+    id: string,
+    result: { code: number; output: string },
+  ): Promise<void> {
+    await this.post(`/runner/commands/${id}/result`, result);
+  }
+
   private async post(
     path: string,
     body: unknown,

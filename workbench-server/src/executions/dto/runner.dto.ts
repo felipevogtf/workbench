@@ -1,4 +1,5 @@
 import {
+  ArrayMaxSize,
   IsArray,
   IsBoolean,
   IsNumber,
@@ -52,6 +53,23 @@ export class RunnerHeartbeatDto {
   @IsArray()
   @IsString({ each: true })
   runningJobIds!: string[];
+}
+
+export class AwsCommandDto {
+  @IsArray()
+  @ArrayMaxSize(60)
+  @IsString({ each: true })
+  @MaxLength(10_000, { each: true })
+  args!: string[];
+}
+
+export class RunnerCommandResultDto {
+  @IsNumber()
+  code!: number;
+
+  @IsString()
+  @MaxLength(100_000)
+  output!: string;
 }
 
 export class RunnerLogsDto {
