@@ -275,7 +275,10 @@ justifica. Quedó así (2026-12-10):
   logs; crear un log group y listar S3 se rechazan.
 - El runner le avisa en el prompt, a quien tiene terminal libre, qué perfiles hay (`aws.ts`). Sumar o quitar una cuenta es editar
   `~/.aws` del agente.
-- Quitar el acceso: borrar el usuario `ai-agent` en la cuenta.
+- Es una casilla de cada agente en la app (`Bash(aws:*)`): la tienen marcada quien crea los tickets, los desarrolladores y los
+  revisores. Sin ella el agente corre sin los perfiles (`AWS_CONFIG_FILE=/dev/null`). No es una barrera contra un agente con terminal que
+  vaya a leer `~/.aws` a propósito.
+- Quitar el acceso del todo: borrar el usuario `ai-agent` en la cuenta.
 
 **Hecha cuando:** en una ejecución real el agente lee logs con `aws logs` sin que la tarea le explique cómo.
 
