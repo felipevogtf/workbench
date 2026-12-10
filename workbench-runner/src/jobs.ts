@@ -316,6 +316,9 @@ async function runJobSteps(
   }
   watch.lap('codegraph');
   const plugins = selectPlugins(agent.allowedTools, context.config.pluginsDir);
+  if (plugins.names.length > 0) {
+    context.onLog(`Plugins: ${plugins.names.join(', ')}`);
+  }
   if (plugins.missing.length > 0) {
     context.onLog(
       `Plugins que este PC no tiene instalados: ${plugins.missing.join(', ')}`,
