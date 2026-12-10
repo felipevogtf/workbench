@@ -196,6 +196,18 @@ function killTree(pid: number | undefined): void {
   }
 }
 
+/**
+ * Las herramientas de Claude Code que se le mandan al agente: las de su lista, sin el patrón (`Bash(git diff:*)` → `Bash`) y sin las
+ * de MCP (esas llegan con `--mcp-config`). Las demás no se le mandan: no las puede usar, y su definición viajaría en cada turno.
+ */
+export function builtinTools(tools: readonly string[]): string[] {
+  const names = tools
+    .filter((tool) => !tool.startsWith('mcp__'))
+    .map((tool) => tool.replace(/\(.*$/s, '').trim())
+    .filter(Boolean);
+  return [...new Set(names)];
+}
+
 export function claudeArgs(run: ClaudeRun): string[] {
   const args = [
     '-p',
@@ -213,7 +225,14 @@ export function claudeArgs(run: ClaudeRun): string[] {
     '--no-session-persistence',
     '--max-budget-usd',
     String(run.maxBudgetUsd),
+    // Menos tokens en cada turno: solo las herramientas que puede usar, sin la lista de skills y comandos de Claude Code.
+    '--tools',
+    builtinTools(run.tools).join(','),
+    '--disable-slash-commands',
   ];
+  // Lo que cambia de una carpeta a otra va al primer mensaje: trabajos seguidos reutilizan el caché del prompt de sistema.
+  if (!run.replaceSystemPrompt)
+    args.push('--exclude-dynamic-system-prompt-sections');
   if (run.effort) args.push('--effort', run.effort);
   if (run.mcpConfig) args.push('--mcp-config', run.mcpConfig);
   if (run.addDirs?.length) args.push('--add-dir', ...run.addDirs);

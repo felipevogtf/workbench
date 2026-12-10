@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import {
   ClaudeError,
+  builtinTools,
   claudeArgs,
   parseStreamLine,
   probeUsage,
@@ -232,6 +233,46 @@ describe('claudeArgs', () => {
 
   it('does not pass --allowedTools when no tool is allowed', () => {
     assert.ok(!claudeArgs(run({ tools: [] })).includes('--allowedTools'));
+  });
+
+  it('sends only the built-in tools the agent may use, and none when it may use none', () => {
+    const args = claudeArgs(
+      run({
+        tools: [
+          'Read',
+          'Bash(git diff:*)',
+          'Bash(npm test:*)',
+          'Edit',
+          'mcp__codegraph__codegraph_explore',
+        ],
+      }),
+    );
+    assert.equal(args[args.indexOf('--tools') + 1], 'Read,Bash,Edit');
+
+    const none = claudeArgs(run({ tools: [] }));
+    assert.equal(none[none.indexOf('--tools') + 1], '');
+  });
+
+  it('leaves out the skills list and moves the per-folder sections out of the default system prompt', () => {
+    assert.ok(claudeArgs(run()).includes('--disable-slash-commands'));
+    assert.ok(
+      claudeArgs(run()).includes('--exclude-dynamic-system-prompt-sections'),
+    );
+    // Con un prompt de sistema propio no aplica.
+    assert.ok(
+      !claudeArgs(run({ replaceSystemPrompt: true })).includes(
+        '--exclude-dynamic-system-prompt-sections',
+      ),
+    );
+  });
+});
+
+describe('builtinTools', () => {
+  it('keeps each built-in tool once, without its pattern', () => {
+    assert.deepEqual(
+      builtinTools(['Bash(git log:*)', 'Bash(git show:*)', 'Glob', 'Glob']),
+      ['Bash', 'Glob'],
+    );
   });
 });
 
