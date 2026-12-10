@@ -106,6 +106,9 @@ describe('ExecutionChatService', () => {
         feedback: ['Maneja el error 404'],
         summary: 'Agregué el endpoint',
         reviewNote: 'Falta el caso vacío',
+        description:
+          'Crear GET /ordenes con paginación. Incluye tests en tests/Api.',
+        criteria: ['Devuelve 20 por página', 'Hay un test del 404'],
       }),
       ticket('b', { title: 'Pantalla' }),
     ]);
@@ -145,6 +148,12 @@ describe('ExecutionChatService', () => {
     expect(prompt).toContain('desarrolla: Rebecca'); // por su nombre, no el técnico
     expect(prompt).toContain('Maneja el error 404'); // lo que pidió el revisor
     expect(prompt).toContain('Agregué el endpoint'); // lo que dijo el desarrollador
+    expect(prompt).toContain(
+      'Descripción: Crear GET /ordenes con paginación. Incluye tests en tests/Api.',
+    ); // lo que pide el ticket, para poder editarlo sin pisarlo
+    expect(prompt).toContain(
+      'Criterios: Devuelve 20 por página ; Hay un test del 404',
+    );
     expect(prompt).toContain('## Pasos'); // el plan
     expect(prompt).toContain('¿Por qué falló?'); // la pregunta
   });

@@ -362,6 +362,40 @@ describe('ExecutionsService', () => {
       expect(pullRequests.created).toEqual([]);
     });
 
+    describe('the title of the pull request when the task has no name', () => {
+      const publish = async () => {
+        tasks.task = { ...tasks.task!, name: '' };
+        const execution = await service.start('issue-1');
+        await answer({ output: TICKETS_OUTPUT });
+        await service.begin(execution.id);
+        await answer(developed('aaa', 'bbb'));
+        await answer({ output: APPROVED });
+        await answer(developed('bbb', 'ccc'));
+        await answer({ output: APPROVED });
+        await answer({ baseBranch: 'main' });
+        return execution;
+      };
+
+      it('asks Claude for one', async () => {
+        agents.chatReply = '«Mostrar las órdenes de carga».';
+
+        await publish();
+
+        expect(pullRequests.created[0].title).toBe(
+          'Mostrar las órdenes de carga',
+        );
+        expect(agents.chats.at(-1)).toContain('- API de órdenes');
+      });
+
+      it('falls back to the branch when Claude fails', async () => {
+        agents.chat = () => Promise.reject(new Error('sin IA'));
+
+        const execution = await publish();
+
+        expect(pullRequests.created[0].title).toBe(execution.branch);
+      });
+    });
+
     it('reports the total cost of the jobs', async () => {
       const execution = await service.start('issue-1');
       await answer({ output: TICKETS_OUTPUT });

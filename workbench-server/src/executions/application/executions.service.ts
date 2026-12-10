@@ -27,10 +27,12 @@ import {
   buildDevelopPrompt,
   buildFinalReviewPrompt,
   buildPullRequestDescription,
+  buildPullRequestTitlePrompt,
   buildQuestionPrompt,
   buildReviewPrompt,
   buildTicketsPrompt,
   MAX_REVIEW_ROUNDS,
+  cleanPullRequestTitle,
   MAX_TICKETS,
   relatedBranchesBlock,
 } from '@executions/domain/prompts';
@@ -830,6 +832,10 @@ export class ExecutionsService {
         // Tras reabrir un ticket o sumar otros la PR ya existe: subir la rama la actualiza, no se abre otra.
         const task = await this.tasks.getTask(execution.issueId);
         // Una ejecución de prueba sube la rama y no abre la PR.
+        const title =
+          execution.opensPullRequest && !target.pullRequestUrl
+            ? await this.pullRequestTitle(execution, task?.name, target.branch)
+            : '';
         const url = !execution.opensPullRequest
           ? null
           : (target.pullRequestUrl ??
@@ -840,9 +846,9 @@ export class ExecutionsService {
                   repo: target.repo.fullName,
                   sourceBranch: target.branch,
                   destBranch: baseBranch,
-                  title: task?.name ?? target.branch,
+                  title,
                   description: buildPullRequestDescription({
-                    taskName: task?.name ?? target.branch,
+                    taskName: title,
                     tickets: execution.tickets.filter(
                       (ticket) =>
                         execution.targetOf(ticket.repo).repo.fullName ===
@@ -888,6 +894,28 @@ export class ExecutionsService {
         );
         return;
       }
+    }
+  }
+
+  /**
+   * El título de la PR: el nombre de la tarea; si no tiene, uno que define Claude a partir de los tickets, y si tampoco se
+   * puede, la rama. Nunca hace fallar la publicación.
+   */
+  private async pullRequestTitle(
+    execution: Execution,
+    taskName: string | undefined,
+    branch: string,
+  ): Promise<string> {
+    const named = taskName?.trim();
+    if (named) return named;
+
+    try {
+      const { reply } = await this.agents.chat({
+        prompt: buildPullRequestTitlePrompt(execution.tickets),
+      });
+      return cleanPullRequestTitle(reply) ?? branch;
+    } catch {
+      return branch;
     }
   }
 

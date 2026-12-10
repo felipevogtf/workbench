@@ -16,6 +16,8 @@ const MAX_TASK_DESCRIPTION = 3_000;
 const MAX_PLAN = 8_000;
 const MAX_SUMMARY = 700;
 const MAX_NOTE = 500;
+const MAX_TICKET_DESCRIPTION = 2_500;
+const MAX_CRITERION = 300;
 const MAX_LOG_TAIL = 3_000;
 
 const STATUS_LABEL: Record<ExecutionStatus, string> = {
@@ -179,6 +181,16 @@ function ticketLines(input: ExecutionChatPromptInput): string[] {
         (multi && ticket.repo ? ` · repo: ${ticket.repo}` : '') +
         ` · desarrolla: ${nameOf(ticket.developerId)} · revisa: ${nameOf(ticket.reviewerId)}` +
         ` · revisiones: ${ticket.rounds}`,
+      ...(ticket.description?.trim()
+        ? [
+            `Descripción: ${oneLine(ticket.description, MAX_TICKET_DESCRIPTION)}`,
+          ]
+        : []),
+      ...(ticket.criteria?.length
+        ? [
+            `Criterios: ${ticket.criteria.map((criterion) => oneLine(criterion, MAX_CRITERION)).join(' ; ')}`,
+          ]
+        : []),
       ...(ticket.question
         ? [
             `PREGUNTA SIN RESPONDER de ${ticket.question.from}: ${oneLine(ticket.question.text, MAX_SUMMARY)}` +

@@ -416,9 +416,71 @@ export function buildPullRequestDescription(data: {
         ]
       : []),
     ...pendingBlock(data.tickets),
+    ...doubtsBlock(data.tickets),
     '',
     'Revisa el código con el cuidado de siempre: lo escribió una IA.',
   ].join('\n');
+}
+
+const MAX_PR_DOUBT_CHARS = 400;
+
+/**
+ * Lo que los agentes dijeron que no pudieron comprobar (pruebas que no corrieron, supuestos): un revisor que aprueba sin haber
+ * podido ejecutar nada no debe dejar eso escondido en el ticket, sino a la vista de quien revisa la PR.
+ */
+function doubtsBlock(tickets: readonly ExecutionTicket[]): string[] {
+  const withDoubts = tickets.filter((ticket) => ticket.doubts?.length);
+  if (withDoubts.length === 0) return [];
+  return [
+    '',
+    '### Sin comprobar',
+    'Los agentes dejaron estas dudas: lo que no pudieron probar o tuvieron que suponer.',
+    ...withDoubts.flatMap((ticket) => [
+      `- **${ticket.title}**`,
+      ...(ticket.doubts ?? []).map((doubt) => {
+        const text = doubt.text.replace(/\s+/g, ' ').trim();
+        const short =
+          text.length > MAX_PR_DOUBT_CHARS
+            ? `${text.slice(0, MAX_PR_DOUBT_CHARS).trimEnd()}…`
+            : text;
+        return `  - (${doubt.from}) ${short}`;
+      }),
+    ]),
+  ];
+}
+
+/** Lo que se le pide a la IA para poner título a una PR que no tiene nombre de tarea. */
+export function buildPullRequestTitlePrompt(
+  tickets: readonly ExecutionTicket[],
+): string {
+  return [
+    'Escribe el título de una pull request que reúne los cambios de estos tickets.',
+    'Reglas: una sola línea, en español, máximo 70 caracteres, en imperativo o infinitivo (por ejemplo «Reemplazar Softland por Buk»),',
+    'sin comillas, sin punto final y sin explicaciones. Responde SOLO con el título.',
+    '',
+    ...tickets.map((ticket) => `- ${ticket.title}`),
+  ].join('\n');
+}
+
+const MAX_PR_TITLE_CHARS = 100;
+
+/** La primera línea útil de la respuesta de la IA, sin comillas ni formato; `null` si no quedó nada. */
+export function cleanPullRequestTitle(reply: string): string | null {
+  const line = reply
+    .split('\n')
+    .map((text) => text.trim())
+    .find(Boolean);
+  const title = (line ?? '')
+    .replace(/^#+\s*/, '')
+    .replace(/^(?:t[ií]tulo|title)\s*:\s*/i, '')
+    .replace(/^[«"'`*_]+/, '')
+    .replace(/[»"'`*_.\s]+$/, '')
+    .trim();
+  // Una respuesta que no es un título (JSON, un bloque de código) no sirve.
+  if (!title || /^[{[]|^```/.test(title)) return null;
+  return title.length > MAX_PR_TITLE_CHARS
+    ? `${title.slice(0, MAX_PR_TITLE_CHARS).trimEnd()}…`
+    : title;
 }
 
 /**

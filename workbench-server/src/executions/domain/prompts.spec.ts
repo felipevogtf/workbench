@@ -6,6 +6,8 @@ import {
   buildReviewPrompt,
   buildTicketsPrompt,
   relatedBranchesBlock,
+  buildPullRequestTitlePrompt,
+  cleanPullRequestTitle,
 } from './prompts';
 
 const ticket = (files?: string[]): ExecutionTicket => ({
@@ -382,5 +384,56 @@ describe('the description of the pull request', () => {
     expect(
       buildPullRequestDescription({ taskName: 'Tarea', tickets: [clean] }),
     ).not.toContain('Pendiente de revisión humana');
+  });
+});
+
+describe('pull request title and doubts', () => {
+  const base = { ...ticket(), title: 'Capa de proveedor ERP' };
+
+  it('lists what the agents could not check, with who said it', () => {
+    const description = buildPullRequestDescription({
+      taskName: 'Tarea',
+      tickets: [
+        {
+          ...base,
+          doubts: [
+            {
+              at: '2026-11-24T14:00:00.000Z',
+              id: 'd1',
+              from: 'Maine',
+              text: 'No pude correr PHPUnit:\nno hay vendor/.',
+            },
+          ],
+        },
+      ],
+    });
+
+    expect(description).toContain('### Sin comprobar');
+    expect(description).toContain('**Capa de proveedor ERP**');
+    expect(description).toContain(
+      '(Maine) No pude correr PHPUnit: no hay vendor/.',
+    );
+    expect(
+      buildPullRequestDescription({ taskName: 'Tarea', tickets: [base] }),
+    ).not.toContain('Sin comprobar');
+  });
+
+  it('asks for a title from the tickets', () => {
+    expect(buildPullRequestTitlePrompt([base])).toContain(
+      '- Capa de proveedor ERP',
+    );
+  });
+
+  it.each([
+    ['Reemplazar Softland por Buk', 'Reemplazar Softland por Buk'],
+    [
+      '«Reemplazar Softland por Buk».\nPorque ...',
+      'Reemplazar Softland por Buk',
+    ],
+    ['Título: **Agregar caché**', 'Agregar caché'],
+    ['  \n  ', null],
+    ['{"tickets":[]}', null],
+  ])('cleans the reply %j into %j', (reply, title) => {
+    expect(cleanPullRequestTitle(reply)).toBe(title);
   });
 });
