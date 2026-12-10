@@ -10,6 +10,8 @@ export interface ExecutionTask {
   key: string | null;
   /** Si la tarea es un grupo: las tareas que reúne, en el orden en que se hacen. Vacío en una tarea normal. */
   members: { key: string | null; name: string }[];
+  /** Es una conversación del organizador: su nombre sale del primer mensaje y no suele decir de qué trata. */
+  isConversation?: boolean;
   /** El grupo del que esta tarea es miembro (no se ejecuta sola mientras tanto); `null` si no es de ninguno. */
   groupId: string | null;
 }

@@ -228,6 +228,20 @@ describe('ExecutionsService', () => {
       expect(jobs.items).toHaveLength(0);
     });
 
+    it('lets Claude name the branch of a conversation without a ticket, reading its plan', async () => {
+      tasks.task = {
+        ...tasks.task!,
+        name: 'necesito revisar esto',
+        isConversation: true,
+      };
+      agents.chatReply = '«Corregir rutas de PREVSIS»';
+
+      const execution = await service.start('issue-1');
+
+      expect(execution.branch).toBe('fix/corregir-rutas-de-prevsis');
+      expect(agents.chats[0]).toContain('Hacer todo');
+    });
+
     it('runs a group as one task: its codes name the branch and its tasks go to the agents', async () => {
       tasks.task = {
         ...(tasks.task as ExecutionTask),

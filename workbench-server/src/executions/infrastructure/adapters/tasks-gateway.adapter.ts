@@ -83,6 +83,7 @@ export class TasksGatewayAdapter implements TasksGatewayPort {
           name: member.name,
         })) ?? [],
       groupId: await this.tasks.groupOf(issueId),
+      isConversation: !!group,
     };
   }
 }

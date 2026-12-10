@@ -465,6 +465,19 @@ export function buildPullRequestTitlePrompt(
 
 const MAX_PR_TITLE_CHARS = 100;
 
+const MAX_PLAN_CHARS_FOR_NAME = 6_000;
+
+/** Lo que se le pide a la IA para nombrar la rama de una conversación sin ticket. */
+export function buildBranchNamePrompt(plan: string): string {
+  return [
+    'Ponle un nombre al cambio que describe este plan, para su rama de git.',
+    'Reglas: en español, máximo 40 caracteres, empieza con un verbo en infinitivo (por ejemplo «Corregir rutas de PREVSIS»),',
+    'sin comillas, sin punto final y sin explicaciones. Responde SOLO con el nombre.',
+    '',
+    plan.slice(0, MAX_PLAN_CHARS_FOR_NAME),
+  ].join('\n');
+}
+
 /** La primera línea útil de la respuesta de la IA, sin comillas ni formato; `null` si no quedó nada. */
 export function cleanPullRequestTitle(reply: string): string | null {
   const line = reply

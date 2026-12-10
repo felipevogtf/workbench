@@ -28,6 +28,7 @@ import {
   type TicketDraft,
 } from '@executions/domain/json-output';
 import {
+  buildBranchNamePrompt,
   buildDevelopPrompt,
   buildFinalReviewPrompt,
   buildPullRequestDescription,
@@ -67,6 +68,7 @@ import {
   type PlansGatewayPort,
   type PullRequestsGatewayPort,
   type RecipesGatewayPort,
+  type ExecutionTask,
   type ResolvedAgent,
   type TasksGatewayPort,
 } from '@executions/domain/ports/gateways.port';
@@ -174,9 +176,10 @@ export class ExecutionsService {
     const id = crypto.randomUUID();
     // Cada ejecución de la tarea lleva su propia rama: la de las anteriores sigue en el remoto con su PR.
     const attempt = (await this.executions.findByIssueId(issueId)).length + 1;
+    const name = await this.branchSubject(task, plan.content);
     const branch = branchNameFor({
-      taskName: task.name,
-      type: options.branchType ?? branchTypeOf(task.name),
+      taskName: name,
+      type: options.branchType ?? branchTypeOf(name),
       key: task.key,
       attempt,
     });
@@ -869,7 +872,11 @@ export class ExecutionsService {
         // Una ejecución de prueba sube la rama y no abre la PR.
         const title =
           execution.opensPullRequest && !target.pullRequestUrl
-            ? await this.pullRequestTitle(execution, task?.name, target.branch)
+            ? await this.pullRequestTitle(
+                execution,
+                task?.isConversation && !task.key ? undefined : task?.name,
+                target.branch,
+              )
             : '';
         const url = !execution.opensPullRequest
           ? null
@@ -933,8 +940,27 @@ export class ExecutionsService {
   }
 
   /**
-   * El título de la PR: el nombre de la tarea; si no tiene, uno que define Claude a partir de los tickets, y si tampoco se
-   * puede, la rama. Nunca hace fallar la publicación.
+   * De qué se llama la rama: el nombre de la tarea. Una conversación sin ticket se llama como su primer mensaje («necesito
+   * revisar esto»), así que Claude le pone nombre leyendo el plan; si no se puede, queda el de la conversación.
+   */
+  private async branchSubject(
+    task: ExecutionTask,
+    plan: string,
+  ): Promise<string> {
+    if (!task.isConversation || task.key) return task.name;
+    try {
+      const { reply } = await this.agents.chat({
+        prompt: buildBranchNamePrompt(plan),
+      });
+      return cleanPullRequestTitle(reply) ?? task.name;
+    } catch {
+      return task.name;
+    }
+  }
+
+  /**
+   * El título de la PR: el nombre de la tarea; si no tiene (o es una conversación sin ticket), uno que define Claude a partir
+   * de los tickets, y si tampoco se puede, la rama. Nunca hace fallar la publicación.
    */
   private async pullRequestTitle(
     execution: Execution,
