@@ -2,7 +2,7 @@
 
 Plan del punto 1 de [sandbox-y-capacidades.md](sandbox-y-capacidades.md), escrito el 2026-12-10.
 
-**Estado:** fase 0 probada (funciona). Fases 6 y 7 desplegadas el 2026-12-10 (runner en `wb-agents`, servidor y app en `personal_server`). Lo demás, pendiente.
+**Estado:** fase 0 probada. Fase 1 preparada (falta el cambio). Fase 2 programada y probada en la distro, sin desplegar. Fases 6 y 7 desplegadas el 2026-12-10. Lo demás, pendiente.
 
 **Objetivo:** que los agentes del runner (desarrollador, revisor, revisión final y, más adelante, el chat del organizador) tengan una terminal
 libre, para dejar de programar en el runner cómo se levanta cada proyecto y qué comandos puede correr el agente, sin que puedan leer las
@@ -118,6 +118,11 @@ cerradas siguen igual. Solo cambia dónde vive cada cosa.
 
 Esta fase necesita la fase 2 para funcionar de punta a punta: se hacen juntas, y se prueban juntas.
 
+**Preparado (2026-12-10), sin cambiar nada de lo que usa el runner hoy:** pasos 1 (Node del sistema: `/opt/node-v24.22.1`), 3, 4, 5 y 6
+(Docker sin root de `agent` andando, con el mismo arreglo de red de la fase 0; `agent` sigue en el grupo `docker` y su Docker por
+defecto sigue siendo el de root hasta el cambio). El lanzador recibe las variables como argumentos (`wb-as-agent VAR=valor… comando`),
+porque `sudo` borra el entorno. Quedan para el cambio, con la fase 2 lista: 2, 7, 8, 9 y 10, y sacar a `agent` del grupo `docker`.
+
 **Hecha cuando (junto con la fase 2):** una ejecución real funciona de punta a punta, y como `agent` no se puede leer ninguna llave, ni
 `runner.config.json`, ni usar el Docker con root.
 
@@ -144,6 +149,41 @@ y un runner en Windows sigan funcionando.
 
 **Hecha cuando:** lo de la fase 1, más: cancelar un trabajo desde la app no deja procesos de `agent` vivos, y un bundle con historia
 reescrita se rechaza.
+
+### Cómo quedó (2026-12-10): un ejecutor que vive como el agente
+
+La tabla de arriba cambiaba archivo por archivo. Al hacerlo apareció un problema: el entorno guarda en memoria qué proyectos tiene
+levantados y con qué puertos, para reutilizarlos entre trabajos. Por eso se hizo distinto, y con mucho menos cambio:
+
+- **El ejecutor (`agent-main.ts`)** es un proceso que el runner lanza una vez con `agent.command` y que vive mientras viva el runner.
+  Corre como `agent` el mismo código de siempre (`runJob`: carpetas de trabajo, entorno con su Docker sin root, Claude, commits,
+  caché, codegraph). Hablan por su entrada y su salida, una línea de JSON por mensaje (`agent-protocol.ts`).
+- **El runner (`agent-executor.ts`, `sources.ts`)** solo:
+  - trae las ramas a sus clones (sin archivos, con sus llaves);
+  - le pasa al ejecutor los secretos del proyecto del trabajo, nunca la carpeta entera;
+  - recibe los commits en un bundle, que lee como `agent`;
+  - los acepta solo si siguen la historia que ya tenía;
+  - sube la rama.
+  El token no viaja al ejecutor.
+- **Los clones del agente salen de los del runner** (`Workspaces` con `source`): `origin/*` es lo que el runner trajo del remoto y
+  `runner/*` lo que ya aceptó. Sin red ni llaves.
+- **Configuración:** `"agent": { "command": [...], "workDir": "..." }` en `runner.config.json`. Sin ella, todo como antes.
+  `npm run check` comprueba que el agente no lea la configuración ni las llaves, que no esté en el grupo `docker` y que tenga su
+  Docker sin root.
+- **Cancelar:** el runner le pide al ejecutor que deje el trabajo. Si no lo suelta en 30 s, mata su grupo de procesos como `agent`. Para
+  eso `sudo` va con `!use_pty`.
+- **La caché de dependencias es del agente,** no del runner como decía la tabla: solo la usa código que corre como `agent`.
+
+**Probado en la distro con los dos usuarios de verdad** (Claude de mentira, remoto local):
+- develop: `agent` levantó miseguridad-web con su Docker sin root (7 contenedores, 130 s la primera vez, sin imágenes ni caché), con
+  los archivos a su nombre, y el runner aceptó sus commits.
+- review: reutilizó el entorno.
+- publish: el runner subió la rama.
+- cleanup: 0 contenedores, y el ejecutor terminó limpio.
+- Pruebas del runner: 169, incluido el rechazo de una historia reescrita y la cancelación.
+
+**Permisos que hacen falta:** la carpeta de trabajo del runner con grupo `wb` y `setgid` (`chmod 2750`), y el runner con `umask 027`. Así
+`agent` lee los clones, pero no la configuración (`600`) ni los secretos (`700`).
 
 ## Fase 3: terminal libre
 

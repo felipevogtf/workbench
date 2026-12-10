@@ -40,6 +40,14 @@ export function assertSafe(
   }
 }
 
+/**
+ * Cómo se llama el clon de un repo dentro de una carpeta de trabajo: el mismo nombre en la del runner y en la del agente, para
+ * que el agente encuentre el del runner.
+ */
+export function cloneName(fullName: string): string {
+  return fullName.replace('/', '__');
+}
+
 /** Repos clonados y una rama de trabajo (worktree) por ejecución, todo dentro de `workDir`. */
 export class Workspaces {
   constructor(
@@ -49,6 +57,12 @@ export class Workspaces {
       string,
       { from: string; to: string }[]
     > = {},
+    /**
+     * Con esto, los clones salen de los del runner (`<source>/<organización>__<repo>`), sin red ni llaves: así trabaja el
+     * agente cuando es otro usuario. Su `origin/*` es lo que el runner trajo del remoto y `runner/*`, las ramas que el runner
+     * ya aceptó. Nada se sube desde aquí: lo sube el runner.
+     */
+    private readonly source?: string,
   ) {}
 
   /** La carpeta del clon de un repo (donde se guardan cosas por repo, como el índice del código). */
@@ -62,8 +76,8 @@ export class Workspaces {
     branch: string,
   ): Promise<Workspace> {
     // Un repo con otra dirección configurada (espejo local) no usa la que manda el servidor.
-    const url = this.overrides[repo.fullName];
-    assertSafe(repo, branch, !url);
+    const url = this.source ? undefined : this.overrides[repo.fullName];
+    assertSafe(repo, branch, !url && !this.source);
 
     const clone = this.inside('repos', repo.fullName.replace('/', '__'));
     await mkdir(resolve(clone, '..'), { recursive: true });
@@ -84,6 +98,8 @@ export class Workspaces {
     if (!existing) {
       if (existsSync(join(clone, '.git'))) {
         await git(['fetch', '--prune', 'origin'], { cwd: clone });
+      } else if (this.source) {
+        await this.cloneFromRunner(repo.fullName, clone);
       } else {
         await git(['clone', '--no-tags', url ?? repo.sshUrl, clone]);
       }
@@ -101,22 +117,20 @@ export class Workspaces {
           () => false,
         );
       const exists = await refExists(`refs/heads/${branch}`);
-      // Una rama ya subida que este clon no tiene (otro PC, o el clon se rehízo) se parte de lo que hay en el remoto, no de la
-      // rama base: si no, se perdería el trabajo hecho.
-      const remote =
-        !exists && (await refExists(`refs/remotes/origin/${branch}`));
+      // Una rama que este clon no tiene se parte de lo último que se sabe de ella, no de la rama base: si no, se perdería el
+      // trabajo hecho. Primero lo que el runner ya aceptó y todavía no subió; después lo que hay en el remoto (otro PC, o el
+      // clon se rehízo).
+      const start = exists
+        ? null
+        : (await refExists(`refs/remotes/runner/${branch}`))
+          ? `runner/${branch}`
+          : (await refExists(`refs/remotes/origin/${branch}`))
+            ? `origin/${branch}`
+            : `origin/${baseBranch}`;
       await git(
-        exists
+        start === null
           ? ['worktree', 'add', dir, branch]
-          : [
-              'worktree',
-              'add',
-              '--no-track',
-              '-b',
-              branch,
-              dir,
-              remote ? `origin/${branch}` : `origin/${baseBranch}`,
-            ],
+          : ['worktree', 'add', '--no-track', '-b', branch, dir, start],
         { cwd: clone },
       );
       // Si la rama ya estaba en el remoto y alguien le sumó commits (una corrección a mano en la PR), se adelanta a ellos:
@@ -156,9 +170,64 @@ export class Workspaces {
     return dir !== null && existsSync(dir);
   }
 
-  /** Sube la rama al remoto (por SSH, con las llaves de este PC). */
+  /** Sube la rama al remoto (por SSH, con las llaves de este PC). Si el clon sale del runner, la sube el runner. */
   async push(dir: string, branch: string): Promise<void> {
+    if (this.source) return;
     await git(['push', '--set-upstream', 'origin', branch], { cwd: dir });
+  }
+
+  /**
+   * Los commits de la rama que el runner todavía no tiene, en un archivo (`git bundle`): solo objetos y la rama, sin
+   * configuración ni hooks, que el runner trae a su clon. `false` si no hay nada nuevo.
+   */
+  async exportBranch(
+    repo: { fullName: string },
+    branch: string,
+    file: string,
+  ): Promise<boolean> {
+    const clone = this.inside('repos', cloneName(repo.fullName));
+    const head = await git(['rev-parse', '--verify', `refs/heads/${branch}`], {
+      cwd: clone,
+    }).catch(() => '');
+    if (!head.trim()) return false;
+    const fresh = await git(
+      ['rev-list', '--count', `refs/heads/${branch}`, '--not', '--remotes'],
+      { cwd: clone },
+    );
+    if (Number(fresh.trim()) === 0) return false;
+    await mkdir(dirname(file), { recursive: true });
+    await git(
+      ['bundle', 'create', file, `refs/heads/${branch}`, '--not', '--remotes'],
+      { cwd: clone },
+    );
+    return true;
+  }
+
+  /**
+   * Un clon que sale del del runner: no copia sus ramas como propias. `origin/*` es lo que el runner trajo del remoto y
+   * `runner/*` lo que el runner ya aceptó. `HEAD` se deja fuera: lo arma `defaultBranch`.
+   */
+  private async cloneFromRunner(fullName: string, clone: string) {
+    const from = resolve(this.source as string, cloneName(fullName));
+    if (!existsSync(from))
+      throw new Error(
+        `El runner no tiene el clon de ${fullName} (${from}): no se puede preparar la carpeta`,
+      );
+    await mkdir(clone, { recursive: true });
+    await git(['init', '--quiet'], { cwd: clone });
+    await git(['config', 'remote.origin.url', from], { cwd: clone });
+    for (const refspec of [
+      '+refs/remotes/origin/*:refs/remotes/origin/*',
+      '^refs/remotes/origin/HEAD',
+      '+refs/heads/*:refs/remotes/runner/*',
+    ])
+      await git(['config', '--add', 'remote.origin.fetch', refspec], {
+        cwd: clone,
+      });
+    await git(['fetch', '--no-tags', '--prune', 'origin'], {
+      cwd: clone,
+      timeoutMs: 30 * 60_000,
+    });
   }
 
   /** La carpeta de trabajo de una rama en este equipo, o `null` si no tiene. */

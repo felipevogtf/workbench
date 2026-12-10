@@ -1,10 +1,9 @@
 import { hostname } from 'node:os';
 import { ApiError, type ServerApi } from './api';
 import type { RunnerConfig } from './config';
-import { probeUsage } from './claude';
 import type { Environments } from './environment';
-import { runJob } from './jobs';
-import type { JobUsage, RunnerJob } from './types';
+import { InProcessExecutor, type Executor } from './executor';
+import type { JobOutcome, JobUsage, RunnerJob } from './types';
 import type { Workspaces } from './workspace';
 
 export const VERSION = '0.1.0';
@@ -37,6 +36,7 @@ interface Running {
 export class Worker {
   private readonly running = new Map<string, Running>();
   private stopped = false;
+  private readonly executor: Executor;
 
   constructor(
     private readonly api: ServerApi,
@@ -46,8 +46,13 @@ export class Worker {
     /** Cada cuánto da señal de vida; las pruebas lo acortan. */
     private readonly heartbeatMs: number = HEARTBEAT_MS,
     /** Los entornos de prueba (contenedores) de las ejecuciones; sin él, el runner no levanta nada. */
-    private readonly environments?: Environments,
-  ) {}
+    environments?: Environments,
+    /** Quién hace los trabajos; sin él, el mismo runner. */
+    executor?: Executor,
+  ) {
+    this.executor =
+      executor ?? new InProcessExecutor(config, workspaces, environments);
+  }
 
   stop(): void {
     this.stopped = true;
@@ -105,7 +110,7 @@ export class Worker {
 
   private async beat(): Promise<void> {
     // Un entorno que nadie usa hace rato (ejecución cancelada o caída) no se queda gastando recursos.
-    void this.environments?.sweepIdle().catch(() => undefined);
+    void this.executor.sweepIdle().catch(() => undefined);
     try {
       const { stop, probe } = await this.api.heartbeat([
         ...this.running.keys(),
@@ -132,10 +137,7 @@ export class Worker {
     if (this.probing) return;
     this.probing = true;
     try {
-      const usage = await probeUsage({
-        bin: this.config.claudeBin,
-        binArgs: this.config.claudeBinArgs,
-      });
+      const usage = await this.executor.probe();
       if (usage) await this.api.reportUsage(usage);
     } catch {
       // un dato de cortesía: si falla, el próximo trabajo trae otra medida
@@ -174,16 +176,13 @@ export class Worker {
     let outcome:
       | {
           ok: true;
-          result: Awaited<ReturnType<typeof runJob>>['result'];
+          result: JobOutcome['result'];
           costUsd: number | null;
           usage?: JobUsage;
         }
       | { ok: false; error: string; costUsd: number | null; usage?: JobUsage };
     try {
-      const done = await runJob(job, {
-        config: this.config,
-        workspaces: this.workspaces,
-        environments: this.environments,
+      const done = await this.executor.run(job, {
         onLog,
         signal: controller.signal,
       });

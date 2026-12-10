@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { isAbsolute, resolve } from 'node:path';
+import { isAbsolute, resolve, sep } from 'node:path';
 import { homedir } from 'node:os';
 import type { CodegraphConfig } from './codegraph';
 import type { EnvironmentsConfig } from './environment';
@@ -40,6 +40,19 @@ export interface RunnerConfig {
   verifications: Record<string, string[]>;
   /** El grafo del código que consultan los agentes; ausente = no se usa. */
   codegraph?: CodegraphConfig;
+  /**
+   * El agente trabaja como otro usuario del sistema (`agent`), que no puede leer las llaves ni esta configuración: el runner
+   * solo trae y sube las ramas, y todo lo demás (carpetas de trabajo, contenedores, Claude) lo hace un ejecutor que corre como
+   * ese usuario. `null` = todo como el usuario del runner, como siempre.
+   */
+  agent: AgentConfig | null;
+}
+
+export interface AgentConfig {
+  /** Lo que antepone el runner para correr algo como el agente; ej.: `["sudo", "-n", "-u", "agent", "/usr/local/bin/wb-as-agent"]`. */
+  command: string[];
+  /** La carpeta de trabajo del agente (sus clones, ramas, caché y entornos); suya, no del runner. */
+  workDir: string;
 }
 
 export const DEFAULT_CONFIG = {
@@ -216,7 +229,34 @@ export function loadConfig(
     environment: environmentFrom(raw),
     verifications: verificationsFrom(raw),
     ...codegraphFrom(raw),
+    agent: agentFrom(raw, resolve(workDir)),
   };
+}
+
+function agentFrom(
+  raw: Record<string, unknown>,
+  workDir: string,
+): AgentConfig | null {
+  const section = raw.agent as Partial<AgentConfig> | undefined;
+  if (!section) return null;
+  if (
+    !Array.isArray(section.command) ||
+    !section.command.every((part) => typeof part === 'string' && part)
+  )
+    fail(
+      'agent.command debe ser una lista [programa, argumentos…] (vacía = el mismo usuario)',
+    );
+  if (typeof section.workDir !== 'string' || !isAbsolute(section.workDir))
+    fail('agent.workDir debe ser una ruta completa');
+  const agentDir = resolve(section.workDir);
+  // Si una carpeta estuviera dentro de la otra, uno podría escribir en lo del otro.
+  if (
+    agentDir === workDir ||
+    agentDir.startsWith(workDir + sep) ||
+    workDir.startsWith(agentDir + sep)
+  )
+    fail('agent.workDir y workDir deben ser carpetas separadas');
+  return { command: section.command.map(String), workDir: agentDir };
 }
 
 /** `verifications`: nombre → [programa, ...argumentos]. Se validan al leer, como el resto de la configuración. */

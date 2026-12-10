@@ -1,12 +1,15 @@
 #!/usr/bin/env node
 import { mkdir } from 'node:fs/promises';
+import { homedir } from 'node:os';
 import { resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { ServerApi } from './api';
 import { acquireLock } from './lock';
 import { install, remove, userStartupDir } from './windows';
 import { loadConfig } from './config';
+import { AgentExecutor } from './agent-executor';
 import { Environments } from './environment';
+import { Sources } from './sources';
 import { VERSION, Worker } from './worker';
 import { Workspaces } from './workspace';
 
@@ -48,6 +51,50 @@ async function check(): Promise<number> {
 
   await mkdir(config.workDir, { recursive: true });
   ok(`carpeta de trabajo: ${config.workDir}`);
+
+  if (config.agent) {
+    const command = config.agent.command;
+    const asAgent = (...args: string[]) => {
+      const [program, ...rest] = [...command, ...args];
+      return spawnSync(program, rest, { encoding: 'utf8' });
+    };
+    const who = asAgent('id', '-un');
+    if (who.status !== 0)
+      bad(`no se puede correr como el agente: ${(who.stderr || '').trim()}`);
+    else ok(`el agente trabaja como ${who.stdout.trim()}`);
+    if (command.length > 0) {
+      const configFile = resolve(
+        process.env.WORKBENCH_RUNNER_CONFIG ?? 'runner.config.json',
+      );
+      if (asAgent('cat', configFile).status === 0)
+        bad(`el agente puede leer ${configFile} (y el token)`);
+      else ok('el agente no puede leer la configuración del runner');
+      const ssh = resolve(homedir(), '.ssh');
+      if (asAgent('ls', ssh).status === 0)
+        bad(`el agente puede ver las llaves (${ssh})`);
+      else ok('el agente no puede ver las llaves del runner');
+      const groups = asAgent('id', '-Gn').stdout ?? '';
+      if (/\bdocker\b/.test(groups))
+        bad('el agente está en el grupo docker (sería root en la máquina)');
+      else ok('el agente no usa el Docker con root');
+      const docker = asAgent(
+        'docker',
+        'info',
+        '--format',
+        '{{json .SecurityOptions}}',
+      );
+      if (docker.status !== 0)
+        bad(
+          `el Docker del agente no responde: ${(docker.stderr || '').trim()}`,
+        );
+      else if (!docker.stdout.includes('rootless'))
+        bad('el Docker del agente no es sin root');
+      else ok('el agente tiene su Docker sin root');
+      const claude = asAgent(config.claudeBin, '--version');
+      if (claude.status !== 0) bad('claude no responde como el agente');
+      else ok(`claude como el agente: ${claude.stdout.trim()}`);
+    }
+  }
 
   try {
     await new ServerApi(config.serverUrl, config.token).hello({
@@ -122,6 +169,37 @@ async function main(): Promise<number> {
     config.remoteOverrides,
     config.copyFiles,
   );
+
+  // El agente es otro usuario: los trabajos los hace su ejecutor, y el runner solo trae, recibe y sube las ramas.
+  if (config.agent) {
+    const executor = new AgentExecutor(
+      config,
+      config.agent,
+      new Sources(config.workDir, config.remoteOverrides),
+    );
+    const worker = new Worker(
+      new ServerApi(config.serverUrl, config.token),
+      config,
+      workspaces,
+      console.log,
+      undefined,
+      undefined,
+      executor,
+    );
+    const stop = () => {
+      console.log('\nDeteniendo…');
+      worker.stop();
+    };
+    process.on('SIGINT', stop);
+    process.on('SIGTERM', stop);
+    console.log(
+      `workbench-runner ${VERSION} · clones en ${config.workDir} · el agente trabaja en ${config.agent.workDir}`,
+    );
+    await worker.run();
+    await executor.close();
+    return 0;
+  }
+
   const removed = await workspaces.sweep();
   if (removed.length > 0)
     console.log(

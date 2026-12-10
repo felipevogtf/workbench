@@ -140,6 +140,7 @@ export function testConfig(
       services: {},
       environments: {},
     },
+    agent: null,
     ...overrides,
   };
 }
