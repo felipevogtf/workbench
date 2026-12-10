@@ -508,6 +508,30 @@ describe('runJob', () => {
     assert.ok(existsSync(join(seen.cwd, 'feature.txt')));
   });
 
+  it('review: a commit made by the reviewer is thrown away', async () => {
+    const { context } = setup();
+    const developed = await runJob(job('develop'), context);
+
+    process.env.FAKE_COMMIT = '1';
+    const argsFile = join(tempDir('args'), 'args.json');
+    process.env.FAKE_CLAUDE_ARGS_FILE = argsFile;
+    try {
+      await runJob(job('review'), context);
+    } finally {
+      delete process.env.FAKE_COMMIT;
+      delete process.env.FAKE_CLAUDE_ARGS_FILE;
+    }
+
+    const { cwd } = JSON.parse(readFileSync(argsFile, 'utf8')) as {
+      cwd: string;
+    };
+    assert.equal(
+      (await git(['rev-parse', 'HEAD'], { cwd })).trim(),
+      developed.result.headAfter,
+    );
+    assert.ok(!existsSync(join(cwd, 'colado.txt')));
+  });
+
   describe('with a test environment', () => {
     /** Un entorno de mentira: anota qué se le pidió y entrega lo que se le diga. */
     function fakeEnvironments(up = true) {
@@ -612,7 +636,6 @@ describe('runJob', () => {
     it('chat: reads the environment like a review and never restarts anything', async () => {
       const { tools } = await run('chat');
       assert.ok(tools.includes('Bash(docker compose exec:*)'));
-      assert.ok(tools.includes('Bash(wb-curl:*)'));
       assert.ok(!tools.includes('Bash(docker compose restart:*)'));
     });
 

@@ -183,13 +183,12 @@ export function fill(text: string, vars: Record<string, string>): string {
   });
 }
 
-/** Las herramientas que el agente recibe además de las suyas cuando hay un entorno levantado. */
+/** Con un entorno levantado, lo que recibe además un agente sin terminal libre. */
 export function environmentTools(kind: JobKind): string[] {
   const common = [
     'Bash(docker compose exec:*)',
     'Bash(docker compose ps:*)',
     'Bash(docker compose logs:*)',
-    'Bash(wb-curl:*)',
   ];
   return kind === 'develop'
     ? [...common, 'Bash(docker compose restart:*)']
@@ -461,14 +460,7 @@ export class Environments {
     run.lastUsed = Date.now();
     if (project.failure)
       return { notice: this.failureNotice(project.failure), processEnv: {} };
-    const bin = await this.installCurl();
-    return {
-      notice: this.notice(project),
-      processEnv: {
-        ...project.processEnv,
-        PATH: `${bin}${delimiter}${process.env.PATH ?? ''}`,
-      },
-    };
+    return { notice: this.notice(project), processEnv: project.processEnv };
   }
 
   /**
@@ -557,19 +549,6 @@ Para este trabajo no se levantaron contenedores: no puedes correr la aplicación
       if (!(await this.waitFor(url, Math.min(wait.timeoutSeconds ?? 60, 60))))
         onLog(`${url} no respondió tras reiniciar`);
     }
-  }
-
-  /** Deja `wb-curl` donde el agente lo encuentre: una carpeta propia del runner, al principio del PATH. */
-  private async installCurl(): Promise<string> {
-    const bin = join(this.config.workDir, 'bin');
-    await mkdir(bin, { recursive: true });
-    const path = join(bin, 'wb-curl');
-    await writeFile(
-      path,
-      `#!/bin/sh\nexec "${process.execPath}" "${join(__dirname, 'curl.js')}" "$@"\n`,
-      { mode: 0o755 },
-    );
-    return bin;
   }
 
   /**
@@ -1162,9 +1141,9 @@ Para este trabajo no se levantaron contenedores: no puedes correr la aplicación
       'Cómo usarlo:',
       '- `docker compose exec -T <servicio> <comando>` corre un comando dentro de un contenedor (composer, phpunit, migraciones, consola del framework). Ya apunta a tu proyecto: no necesitas `-p` ni `-f`.',
       '- `docker compose ps` / `docker compose logs <servicio>` para ver el estado; `docker compose restart <servicio>` para reiniciar (solo desarrollo).',
-      '- `wb-curl <opciones> http://localhost:<puerto>/…` para probar rutas. Solo habla con localhost.',
+      '- Prueba las rutas con `curl http://localhost:<puerto>/…`; si no puedes correr `curl`, hazlo desde dentro de un contenedor.',
       '- Tu código ya está montado en los contenedores: un cambio de archivo se ve sin reconstruir. Los archivos de configuración montados sueltos (nginx, php.ini) solo se releen al reiniciar el servicio: el runner los reinicia al comenzar cada trabajo; para verlos al momento usa `docker compose restart <servicio>` (si tienes permiso).',
-      '- No uses `docker run`, `docker stop`, `docker rm`, `docker ps` ni toques contenedores que no sean de este proyecto.',
+      '- No toques contenedores que no sean de este proyecto. Si levantas alguno por tu cuenta, bórralo antes de terminar.',
       ...(project.warnings.length > 0
         ? [
             '',

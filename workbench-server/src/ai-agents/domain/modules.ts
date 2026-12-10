@@ -22,9 +22,9 @@ export function isAgentModule(value: string): value is AgentModule {
 }
 
 /**
- * Herramientas que un agente de cada módulo puede usar. Son listas cerradas y de solo lectura: el
- * agente corre sobre código y textos ajenos que pueden contener instrucciones maliciosas (prompt
- * injection), así que no puede escribir ni ejecutar comandos arbitrarios.
+ * Herramientas que un agente de cada módulo puede usar. Son listas cerradas y de solo lectura, porque el
+ * agente lee código y textos ajenos que pueden traer instrucciones maliciosas (prompt injection). La
+ * excepción son el desarrollador y el revisor de las ejecuciones, que corren aislados en el PC.
  */
 export const MODULE_TOOLS: Record<AgentModule, readonly string[]> = {
   'pr-review': [
@@ -50,46 +50,10 @@ export const MODULE_TOOLS: Record<AgentModule, readonly string[]> = {
     'Bash(git branch -r:*)',
     'Bash(git ls-tree:*)',
   ],
-  // Escribe código, pero no hace commit ni push: de eso se encarga el runner.
-  'task-developer': [
-    'Read',
-    'Grep',
-    'Glob',
-    'Edit',
-    'Write',
-    'Bash(git status:*)',
-    'Bash(git diff:*)',
-    'Bash(git log:*)',
-    'Bash(git show:*)',
-    'Bash(git branch -r:*)',
-    'Bash(git ls-tree:*)',
-    'Bash(git restore:*)',
-    'Bash(git checkout --:*)',
-    'Bash(git rm:*)',
-    'Bash(cp:*)',
-    'Bash(npm install:*)',
-    'Bash(npm i:*)',
-    'Bash(npm ci:*)',
-    'Bash(npm test:*)',
-    'Bash(npm run test:*)',
-    'Bash(npm run lint:*)',
-    'Bash(npm run build:*)',
-  ],
-  // Revisa corriendo las pruebas, el lint y el build; no edita ni instala (el runner descarta lo que deje).
-  'task-reviewer': [
-    'Read',
-    'Grep',
-    'Glob',
-    'Bash(git diff:*)',
-    'Bash(git log:*)',
-    'Bash(git show:*)',
-    'Bash(git branch -r:*)',
-    'Bash(git ls-tree:*)',
-    'Bash(npm test:*)',
-    'Bash(npm run test:*)',
-    'Bash(npm run lint:*)',
-    'Bash(npm run build:*)',
-  ],
+  // Escribe código y tiene terminal libre: corre en el PC como un usuario sin llaves ni token. No hace push: lo hace el runner.
+  'task-developer': ['Read', 'Grep', 'Glob', 'Edit', 'Write', 'Bash'],
+  // Revisa con la misma terminal, sin editar (el runner descarta lo que deje).
+  'task-reviewer': ['Read', 'Grep', 'Glob', 'Bash'],
   // Redacta respuestas en Slack con el estilo del usuario: no necesita el código ni nada del disco.
   'auto-reply': ['Read'],
   // El chat conversa sobre el código de una PR: puede leerlo y comparar ramas, nada más.

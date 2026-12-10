@@ -166,7 +166,6 @@ describe('environmentTools', () => {
     assert.ok(
       !environmentTools('review').includes('Bash(docker compose restart:*)'),
     );
-    assert.ok(environmentTools('final').includes('Bash(wb-curl:*)'));
     assert.deepEqual(environmentTools('tickets'), environmentTools('review'));
   });
 
@@ -174,9 +173,7 @@ describe('environmentTools', () => {
     for (const kind of ['develop', 'review', 'final'] as const)
       for (const tool of environmentTools(kind))
         assert.ok(
-          /^Bash\((docker compose (exec|ps|logs|restart)|wb-curl):\*\)$/.test(
-            tool,
-          ),
+          /^Bash\(docker compose (exec|ps|logs|restart):\*\)$/.test(tool),
           tool,
         );
   });
@@ -283,9 +280,6 @@ describe('Environments', () => {
     assert.match(handle.notice, new RegExp(`app: http://localhost:${appPort}`));
     assert.match(handle.notice, /schema «web»/);
     assert.equal(handle.processEnv.COMPOSE_PROJECT_NAME, project);
-    // wb-curl queda primero en el PATH del agente
-    assert.ok(handle.processEnv.PATH!.startsWith(join(workDir, 'bin')));
-    assert.ok(existsSync(join(workDir, 'bin', 'wb-curl')));
     assert.ok(logs.includes('Entorno arriba'));
   });
 

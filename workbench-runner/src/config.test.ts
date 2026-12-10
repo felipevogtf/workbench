@@ -48,6 +48,21 @@ describe('loadConfig', () => {
     ]);
   });
 
+  it('gives a free terminal only when the agent is another user', () => {
+    const agent = (command: string[]) => ({
+      ...valid,
+      agent: { command, workDir: tempDir('agent') },
+    });
+    const isolated = loadConfig(configFile(agent(['sudo', '-u', 'agent'])), {});
+    const same = loadConfig(configFile(agent([])), {});
+
+    assert.ok(isolated.allowedTools.develop.includes('Bash'));
+    assert.ok(isolated.allowedTools.review.includes('Bash'));
+    assert.ok(!isolated.allowedTools.chat.includes('Bash'));
+    assert.ok(!isolated.allowedTools.tickets.includes('Bash'));
+    assert.ok(!same.allowedTools.develop.includes('Bash'));
+  });
+
   it('lets the environment override the server and the token', () => {
     const config = loadConfig(configFile(valid), {
       WORKBENCH_URL: 'http://otro:1/api',
@@ -150,7 +165,9 @@ describe('loadConfig', () => {
         {},
       );
 
-      assert.deepEqual(config.verifications, { arch: ['npm', 'run', 'lint:arch'] });
+      assert.deepEqual(config.verifications, {
+        arch: ['npm', 'run', 'lint:arch'],
+      });
     });
 
     it('rejects a verification that is not a list of non-empty words', () => {
@@ -165,5 +182,27 @@ describe('loadConfig', () => {
         );
       }
     });
+  });
+});
+
+describe('effectiveTools with a free terminal', () => {
+  it('gives the terminal only when both the agent and the runner have it', () => {
+    assert.deepEqual(effectiveTools(['Read', 'Bash'], ['Read', 'Bash']), [
+      'Read',
+      'Bash',
+    ]);
+  });
+
+  it('falls back to the runner rules when the runner has no free terminal', () => {
+    assert.deepEqual(
+      effectiveTools(['Read', 'Bash'], ['Read', 'Bash(git log:*)']),
+      ['Read', 'Bash(git log:*)'],
+    );
+  });
+
+  it('keeps a narrower rule of the agent when the runner allows any command', () => {
+    assert.deepEqual(effectiveTools(['Bash(git log:*)', 'Edit'], ['Bash']), [
+      'Bash(git log:*)',
+    ]);
   });
 });

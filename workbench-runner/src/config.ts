@@ -147,12 +147,27 @@ export const DEFAULT_CONFIG = {
 
 export const CONFIG_FILE = 'runner.config.json';
 
+/** La terminal libre: solo por defecto cuando el agente es otro usuario, sin llaves ni token. */
+const FREE_TOOLS = {
+  develop: ['Read', 'Grep', 'Glob', 'Edit', 'Write', 'Bash'],
+  review: ['Read', 'Grep', 'Glob', 'Bash'],
+  final: ['Read', 'Grep', 'Glob', 'Bash'],
+};
+
 /** Las herramientas que un agente puede usar de verdad: las que pide el servidor y el runner permite. */
 export function effectiveTools(
   requested: readonly string[],
   allowed: readonly string[],
 ): string[] {
-  return requested.filter((tool) => allowed.includes(tool));
+  const anyCommand = allowed.includes('Bash');
+  const tools = requested.flatMap((tool) => {
+    // Pide la terminal y este runner no la da: se queda con los comandos que sí permite.
+    if (tool === 'Bash' && !anyCommand)
+      return allowed.filter((rule) => rule.startsWith('Bash('));
+    if (anyCommand && tool.startsWith('Bash(')) return [tool];
+    return allowed.includes(tool) ? [tool] : [];
+  });
+  return [...new Set(tools)];
 }
 
 function fail(message: string): never {
@@ -207,6 +222,12 @@ export function loadConfig(
   const budget = Number(raw.maxBudgetUsd ?? DEFAULT_CONFIG.maxBudgetUsd);
   if (!(budget > 0)) fail('maxBudgetUsd debe ser mayor que 0');
 
+  const agent = agentFrom(raw, resolve(workDir));
+  const defaults = {
+    ...DEFAULT_CONFIG.allowedTools,
+    ...(agent && agent.command.length > 0 ? FREE_TOOLS : {}),
+  };
+
   return {
     serverUrl,
     token,
@@ -218,18 +239,18 @@ export function loadConfig(
     maxBudgetUsd: budget,
     timeoutMinutes: { ...DEFAULT_CONFIG.timeoutMinutes, ...timeouts },
     allowedTools: {
-      tickets: tools.tickets ?? [...DEFAULT_CONFIG.allowedTools.tickets],
-      develop: tools.develop ?? [...DEFAULT_CONFIG.allowedTools.develop],
-      review: tools.review ?? [...DEFAULT_CONFIG.allowedTools.review],
-      final: tools.final ?? [...DEFAULT_CONFIG.allowedTools.final],
-      chat: tools.chat ?? [...DEFAULT_CONFIG.allowedTools.chat],
+      tickets: tools.tickets ?? [...defaults.tickets],
+      develop: tools.develop ?? [...defaults.develop],
+      review: tools.review ?? [...defaults.review],
+      final: tools.final ?? [...defaults.final],
+      chat: tools.chat ?? [...defaults.chat],
     },
     remoteOverrides: (raw.remoteOverrides ?? {}) as Record<string, string>,
     copyFiles: (raw.copyFiles ?? {}) as RunnerConfig['copyFiles'],
     environment: environmentFrom(raw),
     verifications: verificationsFrom(raw),
     ...codegraphFrom(raw),
-    agent: agentFrom(raw, resolve(workDir)),
+    agent,
   };
 }
 

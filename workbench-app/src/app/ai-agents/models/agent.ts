@@ -118,8 +118,8 @@ export function agentLabel(agent: Pick<Agent, 'name' | 'displayName'>): string {
 
 /**
  * Herramientas que el backend permite a un agente de cada módulo (de solo lectura, salvo el
- * desarrollador de la ejecución de tareas, que además edita archivos y corre pruebas, y el
- * revisor, que corre pruebas, lint y build sin editar).
+ * desarrollador de la ejecución de tareas, que edita archivos y tiene terminal, y el
+ * revisor, que tiene terminal sin editar).
  * Espejo de `MODULE_TOOLS` en workbench-server; si el backend rechaza otra, devuelve un 400
  * con la lista real.
  */
@@ -131,8 +131,6 @@ export const MODULE_TOOLS: Record<AgentModule, readonly string[]> = {
   'auto-reply': ['Read'],
   // prettier-ignore
   'task-tickets': ['Read', 'Grep', 'Glob', 'Bash(git log:*)', 'Bash(git show:*)', 'Bash(git diff:*)', 'Bash(git branch -r:*)', 'Bash(git ls-tree:*)'],
-  // prettier-ignore
-  'task-developer': ['Read', 'Grep', 'Glob', 'Edit', 'Write', 'Bash(git status:*)', 'Bash(git diff:*)', 'Bash(git log:*)', 'Bash(git show:*)', 'Bash(git branch -r:*)', 'Bash(git ls-tree:*)', 'Bash(git restore:*)', 'Bash(git checkout --:*)', 'Bash(git rm:*)', 'Bash(cp:*)','Bash(npm install:*)', 'Bash(npm i:*)', 'Bash(npm ci:*)', 'Bash(npm test:*)', 'Bash(npm run test:*)', 'Bash(npm run lint:*)', 'Bash(npm run build:*)'],
-  // prettier-ignore
-  'task-reviewer': ['Read', 'Grep', 'Glob', 'Bash(git diff:*)', 'Bash(git log:*)', 'Bash(git show:*)', 'Bash(git branch -r:*)', 'Bash(git ls-tree:*)', 'Bash(npm test:*)', 'Bash(npm run test:*)', 'Bash(npm run lint:*)', 'Bash(npm run build:*)'],
+  'task-developer': ['Read', 'Grep', 'Glob', 'Edit', 'Write', 'Bash'],
+  'task-reviewer': ['Read', 'Grep', 'Glob', 'Bash'],
 };

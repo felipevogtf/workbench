@@ -313,7 +313,7 @@ async function runJobSteps(
     (alsoUp.length > 0
       ? `
 
-También se levantaron los entornos de ${alsoUp.join(', ')}, solo para que sus dependencias estén instaladas y se puedan leer: \`docker compose\` y \`wb-curl\` apuntan al entorno de arriba.`
+También se levantaron los entornos de ${alsoUp.join(', ')}, solo para que sus dependencias estén instaladas y se puedan leer: \`docker compose\` apunta al entorno de arriba.`
       : '');
 
   const headBefore = (
@@ -325,7 +325,8 @@ También se levantaron los entornos de ${alsoUp.join(', ')}, solo para que sus d
       context.config.allowedTools[job.kind],
     ),
     // Con el entorno arriba, el agente puede usar sus contenedores (y solo ellos): lo decide el runner, no el servidor.
-    ...(environment?.processEnv.COMPOSE_PROJECT_NAME
+    ...(environment?.processEnv.COMPOSE_PROJECT_NAME &&
+    !context.config.allowedTools[job.kind].includes('Bash')
       ? environmentTools(job.kind)
       : []),
     // El grafo es de solo lectura: lo decide el runner, como el entorno.
@@ -406,11 +407,16 @@ También se levantaron los entornos de ${alsoUp.join(', ')}, solo para que sus d
     const left = (
       await git(['status', '--porcelain'], { cwd: workspace.dir })
     ).trim();
-    if (left) {
+    const moved =
+      (await git(['rev-parse', 'HEAD'], { cwd: workspace.dir })).trim() !==
+      headBefore;
+    if (left || moved) {
       context.onLog(
         'El revisor dejó archivos cambiados al correr los comandos: se descartan.',
       );
-      await git(['reset', '--hard', 'HEAD'], { cwd: workspace.dir });
+      // Con terminal puede haber hecho un commit o cambiado de rama: se vuelve a donde estaba.
+      await git(['checkout', '-f', payload.branch], { cwd: workspace.dir });
+      await git(['reset', '--hard', headBefore], { cwd: workspace.dir });
       await git(['clean', '-fd'], { cwd: workspace.dir });
     }
   }

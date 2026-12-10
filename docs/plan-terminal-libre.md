@@ -2,7 +2,7 @@
 
 Plan del punto 1 de [sandbox-y-capacidades.md](sandbox-y-capacidades.md), escrito el 2026-12-10.
 
-**Estado:** fases 0, 1, 2, 6 y 7 hechas y en uso (2026-12-10). Falta probar las fases 1 y 2 con una ejecución real. Siguen las fases 3, 4 y 5.
+**Estado:** fases 0, 1, 2, 6 y 7 hechas y en uso (2026-12-10). Falta probar las fases 1 y 2 con una ejecución real. La fase 3 está programada, sin desplegar. Siguen las fases 4 y 5.
 
 **Objetivo:** que los agentes del runner (desarrollador, revisor, revisión final y, más adelante, el chat del organizador) tengan una terminal
 libre, para dejar de programar en el runner cómo se levanta cada proyecto y qué comandos puede correr el agente, sin que puedan leer las
@@ -217,6 +217,16 @@ Recién aquí el agente recibe la terminal. Todo lo anterior es lo que la hace s
 
 **Hecha cuando:** en una ejecución real, el desarrollador corre un comando que nunca estuvo en ninguna lista (por ejemplo `npx` o un comando
 dentro del contenedor que no sea `exec`) sin tocar configuración, y el revisor prueba una ruta con `curl` directo.
+
+**Programada (2026-12-10), sin desplegar.** Como dice arriba, con estas diferencias:
+
+- La terminal libre es el valor por defecto **solo si el agente es otro usuario** (`agent.command`). Un runner sin esa separación sigue
+  con la lista cerrada, aunque el servidor pida `Bash`.
+- `environmentTools()` no se borró: la planificación y el chat siguen sin terminal libre y la necesitan para `docker compose`. Solo se
+  borró `wb-curl`.
+- Si el revisor hace un commit o cambia de rama, el runner lo deshace.
+- El servidor (con su migración) y el runner se despliegan juntos: un runner viejo con el servidor nuevo dejaría al desarrollador sin
+  ningún comando.
 
 ## Fase 4: recetas ejecutables
 

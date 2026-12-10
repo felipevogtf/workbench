@@ -81,25 +81,15 @@ describe('Agent', () => {
     ]);
   });
 
-  it('lets the execution reviewer run the tests, lint and build, but not edit or install', () => {
-    const checks = [
-      'Bash(npm test:*)',
-      'Bash(npm run test:*)',
-      'Bash(npm run lint:*)',
-      'Bash(npm run build:*)',
-    ];
-    const reviewer = Agent.create({
-      ...valid,
-      module: 'task-reviewer',
-      allowedTools: ['Read', 'Bash(git diff:*)', ...checks],
-    });
-    expect(reviewer.allowedTools).toEqual([
-      'Read',
-      'Bash(git diff:*)',
-      ...checks,
-    ]);
+  it('gives the execution developer and reviewer a free terminal, and only the developer edits', () => {
+    expect(
+      Agent.create({ ...valid, module: 'task-developer' }).allowedTools,
+    ).toEqual(['Read', 'Grep', 'Glob', 'Edit', 'Write', 'Bash']);
+    expect(
+      Agent.create({ ...valid, module: 'task-reviewer' }).allowedTools,
+    ).toEqual(['Read', 'Grep', 'Glob', 'Bash']);
 
-    for (const tool of ['Edit', 'Write', 'Bash(npm install:*)']) {
+    for (const tool of ['Edit', 'Write']) {
       expect(() =>
         Agent.create({
           ...valid,
@@ -108,6 +98,9 @@ describe('Agent', () => {
         }),
       ).toThrow(/not allowed/);
     }
+    expect(() =>
+      Agent.create({ ...valid, module: 'task-chat', allowedTools: ['Bash'] }),
+    ).toThrow(/not allowed/);
   });
 
   it('rejects a tool that its module does not allow', () => {

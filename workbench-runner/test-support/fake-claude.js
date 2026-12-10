@@ -89,6 +89,17 @@ async function main() {
     );
   }
 
+  // FAKE_COMMIT: deja un commit hecho por su cuenta, como puede hacer un agente con terminal.
+  if (process.env.FAKE_COMMIT) {
+    const git = (...args) =>
+      require('node:child_process').execFileSync('git', args, {
+        cwd: process.cwd(),
+      });
+    fs.writeFileSync(path.join(process.cwd(), 'colado.txt'), 'x\n');
+    git('add', 'colado.txt');
+    git('-c', 'user.name=x', '-c', 'user.email=x@x', 'commit', '-qm', 'colado');
+  }
+
   let result = 'Hecho';
   if (prompt.includes('Divide el plan')) {
     result =
