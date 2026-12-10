@@ -255,6 +255,9 @@ El script de cada proyecto pasa de `runner.config.json` a la app, junto a su rec
 - Los `services` (las bases de datos) y los secretos siguen en el runner.
 - Las entradas de ocho proyectos ya están copiadas en la app. `sercom-global-web` no tiene proyecto en la app y sigue usando el archivo.
 
+**Probado el 2026-12-10:** `miseguridad-web` se levantó en 67 s solo con la configuración de la app (sin su entrada del archivo), la
+página respondió 200 y el agente leyó los grupos de logs de AWS sin que la tarea le explicara cómo (cierra también la fase 5).
+
 **Sin login, a propósito:** la app no tiene login (solo Tailscale) y con recetas ejecutables quien llegue a ella podría hacer correr comandos
 como `agent` en el PC. Se acepta porque la app es privada y solo la usa su dueño (decidido el 2026-12-10). Si eso cambia, poner login antes
 de esta fase.
