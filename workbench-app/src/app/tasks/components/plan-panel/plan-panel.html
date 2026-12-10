@@ -4,7 +4,8 @@
   }
 
   <div class="plan">
-    @if (!bare() && store.active(); as active) {
+    <!-- Sin marco solo se avisa mientras no hay un plan anterior que mostrar. -->
+    @if ((!bare() || !store.viewed()) && store.active(); as active) {
       <p class="plan__progress" role="status">
         <app-spinner size="1em" />
         {{ active.status === 'pending' ? 'En cola…' : 'Generando el plan…' }} puede tardar unos

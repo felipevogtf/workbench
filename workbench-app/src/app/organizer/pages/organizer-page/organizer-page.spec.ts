@@ -48,6 +48,7 @@ describe('OrganizerPage planning', () => {
   let toastError: ReturnType<typeof vi.fn>;
 
   interface Page {
+    planSubject(): { name: string } | null;
     canPlan(): boolean;
     changeProjects(repos: string[]): Promise<void>;
     changeMembers(ids: string[]): Promise<void>;
@@ -317,6 +318,12 @@ describe('OrganizerPage planning', () => {
       // Aunque se pida abrirlo, sin plan no hay nada que mostrar al lado del chat.
       page.toggleSide('plan');
       expect(page.planOpen()).toBe(false);
+    });
+
+    it('shows the plan of a conversation whose task is not in the task list yet', () => {
+      const page = create({ kind: 'group', title: 'Recién creada' });
+
+      expect(page.planSubject()).toEqual({ name: 'Recién creada' });
     });
 
     it('closes what is open when its chip is pressed again', () => {

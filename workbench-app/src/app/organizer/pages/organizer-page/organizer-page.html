@@ -207,9 +207,9 @@
           ></div>
 
           <aside class="organizer__side" aria-label="Plan">
-            @if (groupIssue(); as issue) {
+            @if (planSubject(); as subject) {
               @if (plan() || planning()) {
-                <app-plan-panel [issue]="issue" [bare]="true" />
+                <app-plan-panel [issue]="subject" [bare]="true" />
               } @else {
                 <div class="organizer__empty">
                   <app-icon name="sparkles" size="1.4rem" />

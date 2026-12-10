@@ -137,10 +137,13 @@ export class OrganizerPage {
   private creating: Promise<OrganizerSession | null> | null = null;
   /** Es la sesión de una sola tarea: sin grupo, sin tareas que sumar ni notas del grupo. */
   protected readonly isTask = computed(() => this.session()?.kind === 'task');
-  /** La tarea del grupo tal como la guarda la lista de tareas (la usa el panel del plan). */
-  protected readonly groupIssue = computed(() => {
+  /**
+   * De qué es el plan, para su panel. Sale de la conversación y no de la lista de tareas: la tarea de una conversación recién
+   * creada todavía no está en esa lista.
+   */
+  protected readonly planSubject = computed(() => {
     const session = this.session();
-    return session ? (this.issues.issueById().get(session.groupIssueId) ?? null) : null;
+    return session ? { name: session.title } : null;
   });
   protected readonly assistant = computed(() => this.agents.assistantOf('task-chat'));
   /** La tarea del grupo abierta en una ventana. */

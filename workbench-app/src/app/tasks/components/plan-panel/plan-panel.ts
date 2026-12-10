@@ -35,7 +35,8 @@ const TONES: Record<PlanStatus, BadgeTone> = {
   styleUrl: './plan-panel.scss',
 })
 export class PlanPanel {
-  readonly issue = input.required<Issue>();
+  /** La tarea del plan; solo se usa su nombre, para el archivo descargado. */
+  readonly issue = input.required<Pick<Issue, 'name'>>();
   /** Sin marco ni título: el plan se apoya directo en la página que lo muestra. */
   readonly bare = input(false);
 
