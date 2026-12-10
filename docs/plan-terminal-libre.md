@@ -2,7 +2,7 @@
 
 Plan del punto 1 de [sandbox-y-capacidades.md](sandbox-y-capacidades.md), escrito el 2026-12-10.
 
-**Estado:** fase 0 probada (funciona). Fases 6 y 7 hechas en el código, sin desplegar. Lo demás, pendiente.
+**Estado:** fase 0 probada (funciona). Fases 6 y 7 desplegadas el 2026-12-10 (runner en `wb-agents`, servidor y app en `personal_server`). Lo demás, pendiente.
 
 **Objetivo:** que los agentes del runner (desarrollador, revisor, revisión final y, más adelante, el chat del organizador) tengan una terminal
 libre, para dejar de programar en el runner cómo se levanta cada proyecto y qué comandos puede correr el agente, sin que puedan leer las
@@ -227,7 +227,7 @@ trabajo** (queda hasta la limpieza de los 7 días).
 **Hecha cuando:** se detiene desde el organizador una ejecución que tiene el proyecto levantado, el modal lo confirma, y al minuto no queda
 ningún contenedor ni carpeta de trabajo de esa ejecución; los tickets terminados siguen en la rama.
 
-**Hecho (2026-12-10, sin desplegar):**
+**Hecho y desplegado (2026-12-10):**
 - **App:** botón con ícono de cuadrado junto a «Ver la ejecución en curso» (`run-plan-button.ts`, con `IssueExecutionsStore.cancel()`).
   El botón de la página de la ejecución pasa de «Cancelar» a «Detener». Los dos usan el mismo modal (`components/stop-confirm.ts`).
 - **Servidor:** tipo de trabajo nuevo `cleanup` (`job.props.ts`, con `isSideJob()` para `chat` y `cleanup`: no se muestran, no mueven
@@ -237,7 +237,7 @@ ningún contenedor ni carpeta de trabajo de esa ejecución; los tickets terminad
   etiqueta de la ejecución), devuelve los archivos y quita las carpetas. La rama queda en el clon.
 - **Hay que desplegar el runner antes que el servidor (o a la vez):** un runner viejo que reciba un `cleanup` lo fallaría. No pasa nada
   grave (el trabajo falla y no mueve la ejecución), pero queda el entorno arriba.
-- Falta la prueba de punta a punta con una ejecución real.
+- Probado en la distro con el código desplegado: con miseguridad-web levantado (7 contenedores) y un runner «recién reiniciado», la limpieza dejó 0 contenedores, quitó la carpeta y la rama siguió en el clon (4,7 s). Falta usar el botón con una ejecución real.
 
 ## Fase 7: menos tokens por turno, sin tocar la calidad
 
@@ -265,7 +265,7 @@ complejos.
 **Hecha cuando:** los trabajos corren con las tres opciones, las pruebas del runner pasan, y la medición muestra cuánto bajó el costo por
 trabajo.
 
-**Hecho (2026-12-10, sin desplegar):** las tres opciones están en `claudeArgs` (`builtinTools()` saca los nombres de la lista del agente;
+**Hecho y desplegado (2026-12-10):** las tres opciones están en `claudeArgs` (`builtinTools()` saca los nombres de la lista del agente;
 las `mcp__…` siguen yendo solo en `--allowedTools`). Probado a mano en la distro con la lista del desarrollador: de 26 herramientas a 6, de
 54 skills a 0, y el contexto de cada pedido de 18.200 a 7.800 tokens (−57%). De paso, los revisores dejan de ver `ReportFindings`, que no
 está en su lista y cuyos resultados nadie lee (los hallazgos van en el texto, como pide el prompt).
