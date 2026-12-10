@@ -102,7 +102,12 @@ describe('ExecutionsService', () => {
 
   /** El runner toma el siguiente trabajo y lo entrega con este resultado. */
   async function answer(result: JobResult, ok = true, error?: string) {
-    const job = (await runnerJobs.claim(runner, 0)) as Job;
+    let job = (await runnerJobs.claim(runner, 0)) as Job;
+    // La limpieza de una ejecución detenida la hace el runner como cualquier trabajo: aquí se da por hecha.
+    while (job?.kind === 'cleanup') {
+      await runnerJobs.finish(runner, job.id, { ok: true, result: {} });
+      job = (await runnerJobs.claim(runner, 0)) as Job;
+    }
     expect(job).not.toBeNull();
     await runnerJobs.finish(runner, job.id, {
       ok,
@@ -2080,8 +2085,38 @@ describe('ExecutionsService', () => {
         ok: true,
         result: { output: TICKETS_OUTPUT },
       });
-      expect(jobs.items).toHaveLength(1);
+      // Lo único nuevo es la limpieza que pidió la cancelación.
+      expect(jobs.items.map((item) => [item.kind, item.status])).toEqual([
+        ['tickets', 'cancelled'],
+        ['cleanup', 'pending'],
+      ]);
       expect(await runnerJobs.heartbeat(runner, [job.id])).toEqual([job.id]);
+    });
+
+    it('asks the runner to clean up every repo of the execution, without showing it as part of it', async () => {
+      const execution = await service.start('issue-1');
+      await service.cancel(execution.id);
+
+      const cleanup = (await runnerJobs.claim(runner, 0)) as Job;
+      expect(cleanup.kind).toBe('cleanup');
+      expect(cleanup.payload).toMatchObject({
+        agent: null,
+        repo: { fullName: execution.repo.fullName },
+        branch: execution.branch,
+      });
+      expect(
+        (await service.get(execution.id)).jobs.map((item) => item.kind),
+      ).toEqual(['tickets']);
+
+      // Que termine (bien o mal) no cambia la ejecución.
+      await runnerJobs.finish(runner, cleanup.id, {
+        ok: false,
+        error: 'docker no responde',
+      });
+      expect((await service.get(execution.id)).execution.status).toBe(
+        'cancelled',
+      );
+      expect(await runnerJobs.claim(runner, 0)).toBeNull();
     });
 
     it('cannot cancel what is not running', async () => {

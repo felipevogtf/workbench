@@ -1,15 +1,18 @@
 import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
+import { ConfirmDialog } from '@shared/ui/confirm-dialog/confirm-dialog';
 import { Icon } from '@shared/ui/icon/icon';
 import { IconButton } from '@shared/ui/icon-button/icon-button';
 import { Spinner } from '@shared/ui/spinner/spinner';
 import { Toast } from '@shared/ui/toast/toast';
 import { IssueExecutionsStore } from '../../data-access/issue-executions.store';
 import { RunnerLauncher } from '../../data-access/runner-launcher';
+import { STOP_EXECUTION_CONFIRM } from '../stop-confirm';
 
 /**
  * «Ejecutar plan»: un botón de solo icono (para una barra superior) que lanza la ejecución con el último plan, despertando antes al runner
- * si hace falta. Mientras hay una ejecución en marcha, lleva a ella. El estado vive en `IssueExecutionsStore`, que provee la página.
+ * si hace falta. Mientras hay una ejecución en marcha, lleva a ella y permite detenerla. El estado vive en `IssueExecutionsStore`, que
+ * provee la página.
  */
 @Component({
   selector: 'app-run-plan-button',
@@ -24,6 +27,15 @@ import { RunnerLauncher } from '../../data-access/runner-launcher';
       >
         <app-spinner size="1.1rem" />
       </a>
+      <button
+        app-icon-button
+        type="button"
+        label="Detener la ejecución"
+        [disabled]="store.cancelling()"
+        (click)="stop()"
+      >
+        <app-icon name="stop" size="1.1rem" />
+      </button>
     } @else {
       <button
         app-icon-button
@@ -57,9 +69,16 @@ export class RunPlanButton {
   private readonly router = inject(Router);
   private readonly launcher = inject(RunnerLauncher);
   private readonly toast = inject(Toast);
+  private readonly confirm = inject(ConfirmDialog);
 
   /** Se está despertando al runner antes de ejecutar. */
   protected readonly launching = signal(false);
+
+  /** Detiene la ejecución en marcha, después de confirmarlo. */
+  protected async stop(): Promise<void> {
+    if (!(await this.confirm.ask(STOP_EXECUTION_CONFIRM))) return;
+    if (await this.store.cancel()) this.toast.info('Ejecución detenida.');
+  }
 
   protected async run(): Promise<void> {
     this.launching.set(true);

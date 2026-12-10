@@ -125,7 +125,7 @@ describe('ExecutionPage', () => {
     it('can only be cancelled while it runs', async () => {
       const element: HTMLElement = (await render(detail('e1', 'running'))).nativeElement;
 
-      expect(headerButtons(element)).toContain('Cancelar');
+      expect(headerButtons(element)).toContain('Detener');
       expect(headerButtons(element)).not.toContain('Reintentar');
     });
 
@@ -134,7 +134,7 @@ describe('ExecutionPage', () => {
 
       (
         [...element.querySelectorAll<HTMLButtonElement>('app-page-header button')].find((b) =>
-          b.textContent?.includes('Cancelar'),
+          b.textContent?.includes('Detener'),
         ) as HTMLButtonElement
       ).click();
       await vi.advanceTimersByTimeAsync(0);
@@ -149,7 +149,7 @@ describe('ExecutionPage', () => {
 
       (
         [...element.querySelectorAll<HTMLButtonElement>('app-page-header button')].find((b) =>
-          b.textContent?.includes('Cancelar'),
+          b.textContent?.includes('Detener'),
         ) as HTMLButtonElement
       ).click();
       await vi.advanceTimersByTimeAsync(0);
@@ -657,7 +657,7 @@ describe('ExecutionPage', () => {
       expect(element.querySelector('.column')?.textContent).toContain('Irá con');
       expect(element.textContent).toContain('Borrador');
       expect(headerButtons(element)).toContain('Ejecutar');
-      expect(headerButtons(element)).toContain('Cancelar');
+      expect(headerButtons(element)).toContain('Detener');
       expect(headerButtons(element)).not.toContain('Empezar el desarrollo');
       expect(play(element).disabled).toBe(false);
     });

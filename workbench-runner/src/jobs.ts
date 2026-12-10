@@ -141,6 +141,30 @@ ${outcome.output}`,
   context.onLog(`Verificación «${name}» correcta`);
 }
 
+/**
+ * Una ejecución detenida: se baja su entorno y se quitan las carpetas de trabajo de sus repos. Las ramas se conservan en el
+ * clon, con los tickets que ya se terminaron. No trae ni crea nada: si no hay carpeta, no hay qué quitar.
+ */
+async function cleanUp(job: RunnerJob, context: JobContext): Promise<void> {
+  const repos = [
+    { fullName: job.payload.repo.fullName, branch: job.payload.branch },
+    ...(job.payload.context ?? []),
+  ];
+  const dirs: string[] = [];
+  for (const repo of repos) {
+    const dir = await context.workspaces.dirOf(repo, repo.branch);
+    if (dir) dirs.push(dir);
+  }
+  // Lo que crearon los contenedores se devuelve al runner antes de borrar las carpetas.
+  await context.environments?.discard(job.executionId, dirs, context.onLog);
+  for (const repo of repos) await context.workspaces.release(repo, repo.branch);
+  context.onLog(
+    dirs.length > 0
+      ? `Carpetas de trabajo quitadas: ${dirs.length}`
+      : 'No había carpetas de trabajo que quitar',
+  );
+}
+
 async function runJobSteps(
   job: RunnerJob,
   context: JobContext,
@@ -150,6 +174,12 @@ async function runJobSteps(
   context.onLog(
     `▶ ${job.kind} (intento ${job.attempt}) en ${payload.repo.fullName}, rama ${payload.branch}`,
   );
+
+  if (job.kind === 'cleanup') {
+    await cleanUp(job, context);
+    watch.lap('limpieza');
+    return { result: {}, costUsd: null };
+  }
 
   const workspace = await context.workspaces.prepare(
     payload.repo,

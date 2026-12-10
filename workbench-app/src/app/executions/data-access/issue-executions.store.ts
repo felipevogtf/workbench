@@ -19,6 +19,7 @@ export class IssueExecutionsStore {
   private readonly items = signal<Execution[]>([]);
   private readonly loadingState = signal(false);
   private readonly startingState = signal(false);
+  private readonly cancellingState = signal(false);
   private issueId: string | null = null;
   private timer: ReturnType<typeof setInterval> | null = null;
 
@@ -26,6 +27,7 @@ export class IssueExecutionsStore {
   readonly executions = this.items.asReadonly();
   readonly loading = this.loadingState.asReadonly();
   readonly starting = this.startingState.asReadonly();
+  readonly cancelling = this.cancellingState.asReadonly();
 
   /** La que está en marcha, si la hay (solo puede haber una por tarea). */
   readonly active = computed(() => this.items().find(isExecutionActive) ?? null);
@@ -60,6 +62,26 @@ export class IssueExecutionsStore {
       return null;
     } finally {
       this.startingState.set(false);
+    }
+  }
+
+  /** Detiene la ejecución en marcha. Devuelve `false` si no había o el servidor la rechazó. */
+  async cancel(): Promise<boolean> {
+    const active = this.active();
+    if (!active) return false;
+    this.cancellingState.set(true);
+    try {
+      const cancelled = await firstValueFrom(this.api.cancel(active.id));
+      this.items.update((list) =>
+        list.map((item) => (item.id === cancelled.id ? cancelled : item)),
+      );
+      this.syncPolling();
+      return true;
+    } catch (error) {
+      this.toast.error(errorMessage(error));
+      return false;
+    } finally {
+      this.cancellingState.set(false);
     }
   }
 

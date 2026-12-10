@@ -28,7 +28,7 @@ function job(kind: JobKind, tools: string[] = ['Read', 'Edit']): RunnerJob {
     attempt: 1,
     payload: {
       agent:
-        kind === 'publish'
+        kind === 'publish' || kind === 'cleanup'
           ? null
           : {
               name: `agente-${kind}`,
@@ -531,6 +531,11 @@ describe('runJob', () => {
         async tearDown() {
           events.push('tearDown');
         },
+        async discard(_executionId: string, dirs: string[]) {
+          events.push(`discard ${dirs.length}`);
+          // Las carpetas siguen ahí cuando se le devuelven al runner: recién después se quitan.
+          for (const dir of dirs) assert.ok(existsSync(dir));
+        },
       } as unknown as Environments;
       return { environments, events };
     }
@@ -635,6 +640,44 @@ describe('runJob', () => {
 
       assert.deepEqual(events, ['reclaim', 'tearDown']);
     });
+
+    it('cleanup: takes the environment down, removes the worktree and keeps the branch with its commits', async () => {
+      const { context, logs } = setup();
+      const developed = await runJob(job('develop'), context);
+      const dir = join(
+        context.config.workDir,
+        'worktrees',
+        'web__workbench__vista-1234abcd',
+      );
+      assert.ok(existsSync(dir));
+      const { environments, events } = fakeEnvironments();
+
+      const outcome = await runJob(job('cleanup'), {
+        ...context,
+        environments,
+      });
+
+      assert.deepEqual(outcome.result, {});
+      assert.deepEqual(events, ['discard 1']);
+      assert.ok(!existsSync(dir));
+      const clone = join(context.config.workDir, 'repos', 'acme__web');
+      const head = (await git(['rev-parse', BRANCH], { cwd: clone })).trim();
+      assert.equal(head, developed.result.headAfter);
+      assert.ok(
+        logs.some((line) => line.includes('Carpetas de trabajo quitadas: 1')),
+      );
+    });
+
+    it('cleanup: with nothing on this PC it still takes down what may be left and creates nothing', async () => {
+      const { context, logs } = setup();
+      const { environments, events } = fakeEnvironments();
+
+      await runJob(job('cleanup'), { ...context, environments });
+
+      assert.deepEqual(events, ['discard 0']);
+      assert.ok(!existsSync(join(context.config.workDir, 'worktrees')));
+      assert.ok(logs.some((line) => line.includes('No había carpetas')));
+    });
   });
 
   it('gives the agent only the tools that the server asks for and this runner allows', async () => {
@@ -702,14 +745,20 @@ describe('runJob', () => {
 
       await runJob(verified('arch'), context);
 
-      assert.ok(logs.some((line) => line.includes('Verificación «arch» correcta')));
+      assert.ok(
+        logs.some((line) => line.includes('Verificación «arch» correcta')),
+      );
       assert.ok(remoteBranches(bare).includes(BRANCH));
     });
 
     it('does not publish when the verification fails, and says why', async () => {
       const { context, bare } = setup();
       context.config.verifications = {
-        arch: [process.execPath, '-e', "console.error('capa rota'); process.exit(3)"],
+        arch: [
+          process.execPath,
+          '-e',
+          "console.error('capa rota'); process.exit(3)",
+        ],
       };
       await runJob(job('develop'), context);
 
@@ -726,7 +775,11 @@ describe('runJob', () => {
 
       await runJob(verified('desconocida'), context);
 
-      assert.ok(logs.some((line) => line.includes('no está configurada en este runner')));
+      assert.ok(
+        logs.some((line) =>
+          line.includes('no está configurada en este runner'),
+        ),
+      );
       assert.ok(remoteBranches(bare).includes(BRANCH));
     });
   });
@@ -787,6 +840,20 @@ describe('runJob', () => {
       assert.ok(seen.cwd.endsWith('web__workbench__vista-1234abcd'));
       assert.ok(seen.prompt.includes(`lee ${dir}`));
       assert.ok(!seen.prompt.includes('{{dir:'));
+    });
+
+    it('cleanup: removes the worktrees of every repository of the task', async () => {
+      const { context } = twoRepos();
+      await run(context, 'develop');
+      const worktrees = join(context.config.workDir, 'worktrees');
+      const dirs = ['web', 'app'].map((name) =>
+        join(worktrees, `${name}__workbench__vista-1234abcd`),
+      );
+      for (const dir of dirs) assert.ok(existsSync(dir));
+
+      await runJob(withContext('cleanup'), context);
+
+      for (const dir of dirs) assert.ok(!existsSync(dir));
     });
 
     it('does not add folders when the task has a single repository', async () => {

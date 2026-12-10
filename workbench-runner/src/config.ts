@@ -23,7 +23,7 @@ export interface RunnerConfig {
    * Lo máximo que cada tipo de trabajo puede usar. Manda sobre lo que pida el servidor: un agente
    * solo recibe las herramientas que están en su lista Y en esta.
    */
-  allowedTools: Record<Exclude<JobKind, 'publish'>, string[]>;
+  allowedTools: Record<Exclude<JobKind, 'publish' | 'cleanup'>, string[]>;
   /** Repos que se clonan de otra dirección (`organización/repo` → URL). Para espejos locales y pruebas. */
   remoteOverrides: Record<string, string>;
   /**
@@ -52,6 +52,7 @@ export const DEFAULT_CONFIG = {
     publish: 5,
     final: 25,
     chat: 15,
+    cleanup: 5,
   },
   allowedTools: {
     tickets: [
@@ -232,7 +233,9 @@ function verificationsFrom(
       argv.length === 0 ||
       !argv.every((part) => typeof part === 'string' && part.length > 0)
     )
-      fail(`verifications["${name}"] debe ser una lista [programa, argumentos…]`);
+      fail(
+        `verifications["${name}"] debe ser una lista [programa, argumentos…]`,
+      );
     verifications[name] = argv as string[];
   }
   return verifications;

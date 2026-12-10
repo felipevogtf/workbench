@@ -15,6 +15,7 @@ import {
   type ChatProposal,
 } from '@executions/domain/chat-proposals';
 import type { Execution } from '@executions/domain/entities/execution.entity';
+import { isSideJob } from '@executions/domain/entities/job.props';
 import {
   EXECUTION_REPOSITORY_PORT,
   type ExecutionRepositoryPort,
@@ -136,8 +137,8 @@ export class ExecutionChatService {
       taskName: task?.name ?? execution.branch,
       taskDescription: task?.description ?? null,
       execution,
-      // Las preguntas que contesta el runner no son parte de lo que pasó en la ejecución.
-      jobs: jobs.filter((job) => job.kind !== 'chat'),
+      // Las preguntas que contesta el runner y la limpieza no son parte de lo que pasó en la ejecución.
+      jobs: jobs.filter((job) => !isSideJob(job.kind)),
       plan: plan?.content ?? null,
       nameOf: (agentId: string | null) =>
         (agentId && names.get(agentId)) || 'el agente por defecto',

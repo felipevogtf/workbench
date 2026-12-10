@@ -15,6 +15,7 @@ import { Alert } from '@shared/ui/alert/alert';
 import { Badge } from '@shared/ui/badge/badge';
 import { Button } from '@shared/ui/button/button';
 import { ConfirmDialog } from '@shared/ui/confirm-dialog/confirm-dialog';
+import { STOP_EXECUTION_CONFIRM } from '../../components/stop-confirm';
 import { Icon } from '@shared/ui/icon/icon';
 import { IconButton } from '@shared/ui/icon-button/icon-button';
 import { IconName } from '@shared/ui/icon/icons';
@@ -340,13 +341,7 @@ export class ExecutionPage {
   }
 
   protected async cancel(): Promise<void> {
-    const confirmed = await this.confirm.ask({
-      title: 'Cancelar la ejecución',
-      message:
-        'Se detiene el trabajo que esté en curso en el runner. Lo que ya se hizo en la rama se conserva en tu PC.',
-      confirmLabel: 'Cancelar la ejecución',
-      tone: 'danger',
-    });
+    const confirmed = await this.confirm.ask(STOP_EXECUTION_CONFIRM);
     if (confirmed) await this.store.cancel();
   }
 

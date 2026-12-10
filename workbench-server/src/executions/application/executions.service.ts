@@ -13,7 +13,11 @@ import {
   type RejectedAction,
 } from '@executions/domain/chat-actions';
 import { Job } from '@executions/domain/entities/job.entity';
-import { JobKind, JobPayload } from '@executions/domain/entities/job.props';
+import {
+  isSideJob,
+  JobKind,
+  JobPayload,
+} from '@executions/domain/entities/job.props';
 import {
   parseDecision,
   parseDoubts,
@@ -78,7 +82,7 @@ const MAX_ADDED_TICKETS = 5;
 const MAX_TICKETS_IN_TOTAL = 15;
 
 const AGENT_OF: Record<
-  Exclude<JobKind, 'publish' | 'chat'>,
+  Exclude<JobKind, 'publish' | 'chat' | 'cleanup'>,
   ExecutionAgentModule
 > = {
   tickets: 'task-tickets',
@@ -221,9 +225,9 @@ export class ExecutionsService {
     if (!execution) {
       throw DomainError.notFound(`Execution with id ${id} not found`);
     }
-    // Las preguntas del chat de Lucy que contestó el runner no son parte de la ejecución.
+    // Las preguntas del chat de Lucy que contestó el runner y la limpieza al detenerla no son parte de la ejecución.
     const jobs = await this.jobs.findByExecutionId(id);
-    return { execution, jobs: jobs.filter((job) => job.kind !== 'chat') };
+    return { execution, jobs: jobs.filter((job) => !isSideJob(job.kind)) };
   }
 
   async getJob(id: string): Promise<Job> {
@@ -232,7 +236,11 @@ export class ExecutionsService {
     return job;
   }
 
-  /** Detiene la ejecución: lo pendiente se descarta y lo que corre se cancela en el runner. */
+  /**
+   * Detiene la ejecución: lo pendiente se descarta y lo que corre se cancela en el runner. Además se le pide al runner que
+   * baje el entorno y quite las carpetas de trabajo: aunque no hubiera nada corriendo (la ejecución esperaba al usuario),
+   * el proyecto puede haber quedado levantado.
+   */
   async cancel(id: string): Promise<Execution> {
     const { execution, jobs } = await this.get(id);
     if (!execution.isActive) {
@@ -244,7 +252,33 @@ export class ExecutionsService {
       await this.jobs.save(job);
     }
     execution.cancel();
-    return this.executions.save(execution);
+    const saved = await this.executions.save(execution);
+    await this.jobs.save(this.cleanupJob(execution));
+    return saved;
+  }
+
+  /** El trabajo con que el runner limpia lo que dejó una ejecución: su entorno y las carpetas de trabajo de sus repos. */
+  private cleanupJob(execution: Execution): Job {
+    const [target, ...others] = execution.targets();
+    return Job.create({
+      executionId: execution.id,
+      kind: 'cleanup',
+      payload: {
+        agent: null,
+        prompt: '',
+        repo: { sshUrl: target.repo.sshUrl, fullName: target.repo.fullName },
+        branch: target.branch,
+        ...(others.length > 0
+          ? {
+              context: others.map((other) => ({
+                sshUrl: other.repo.sshUrl,
+                fullName: other.repo.fullName,
+                branch: other.branch,
+              })),
+            }
+          : {}),
+      },
+    });
   }
 
   /** Reintenta lo que falló, sin repetir lo que ya salió bien. */
@@ -252,7 +286,7 @@ export class ExecutionsService {
     const { execution, jobs } = await this.get(id);
     // La revisión final es un informe aparte: no es lo que se reintenta.
     const last = jobs.filter((job) => job.kind !== 'final').at(-1);
-    if (!last || last.kind === 'chat') {
+    if (!last || isSideJob(last.kind)) {
       throw DomainError.conflict('The execution has nothing to retry');
     }
     execution.resume();
@@ -318,8 +352,9 @@ export class ExecutionsService {
    * lo deja como fallo de la ejecución para que el usuario lo vea y pueda reintentar.
    */
   async handleFinished(job: Job): Promise<void> {
-    // Una pregunta del chat no mueve la ejecución: quien la hizo espera la respuesta y la lee del trabajo.
-    if (job.kind === 'chat') return;
+    // Una pregunta del chat no mueve la ejecución: quien la hizo espera la respuesta y la lee del trabajo. La limpieza llega
+    // con la ejecución ya detenida.
+    if (isSideJob(job.kind)) return;
     // La revisión final llega con la ejecución ya terminada: no mueve su estado, solo deja su informe.
     if (job.kind === 'final') {
       await this.finishFinalReview(job);
@@ -988,7 +1023,7 @@ export class ExecutionsService {
 
   private async buildJob(
     execution: Execution,
-    kind: Exclude<JobKind, 'chat'>,
+    kind: Exclude<JobKind, 'chat' | 'cleanup'>,
     ticket?: ExecutionTicket,
     attempt = 1,
     publishRepo?: string,
@@ -1170,7 +1205,7 @@ export class ExecutionsService {
 
   /** El agente asignado al ticket para esa etapa y, si ya no existe o no sirve, el que esté por defecto. */
   private async agentFor(
-    kind: Exclude<JobKind, 'publish' | 'chat'>,
+    kind: Exclude<JobKind, 'publish' | 'chat' | 'cleanup'>,
     ticket?: ExecutionTicket,
   ): Promise<ResolvedAgent> {
     const assigned =
@@ -1461,7 +1496,7 @@ export class ExecutionsService {
   /** Marca la etapa del trabajo como fallida y la ejecución con el motivo. */
   private fail(execution: Execution, job: Job, message: string): void {
     this.refreshStages(execution);
-    if (job.kind !== 'final' && job.kind !== 'chat') {
+    if (job.kind !== 'final' && !isSideJob(job.kind)) {
       execution.setStage(job.kind, 'failed');
     }
     execution.fail(message);

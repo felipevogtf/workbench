@@ -596,6 +596,9 @@ Para este trabajo no se levantaron contenedores: no puedes correr la aplicación
       '-quit',
     ]).catch(() => undefined);
     if (foreign && foreign.code === 0 && foreign.stdout.trim() === '') return;
+    // Con Docker sin root, el root del contenedor ES el usuario del runner: devolverle los archivos es pasarlos a 0:0
+    // adentro. Su uid de afuera, visto desde el contenedor, sería un usuario ajeno.
+    const owner = (await this.rootless()) ? '0:0' : `${uid}:${gid}`;
     await this.exec('docker', [
       'run',
       '--rm',
@@ -604,9 +607,42 @@ Para este trabajo no se levantaron contenedores: no puedes correr la aplicación
       this.config.chownImage ?? 'alpine:3.20',
       'chown',
       '-R',
-      `${uid}:${gid}`,
+      owner,
       '/wb-dir',
     ]).catch(() => undefined);
+  }
+
+  private rootlessDocker?: Promise<boolean>;
+
+  /** Si el Docker que usa el runner es sin root (se pregunta una vez). */
+  private rootless(): Promise<boolean> {
+    this.rootlessDocker ??= this.exec('docker', [
+      'info',
+      '--format',
+      '{{json .SecurityOptions}}',
+    ])
+      .then((result) => result.code === 0 && result.stdout.includes('rootless'))
+      .catch(() => false);
+    return this.rootlessDocker;
+  }
+
+  /**
+   * Lo que queda de una ejecución detenida: baja todo lo suyo y devuelve al runner lo que los contenedores crearon en sus
+   * carpetas, para poder borrarlas. A diferencia de `tearDown`, no depende de lo que el runner recuerde: sirve también
+   * después de reiniciarlo (los contenedores se reconocen por la etiqueta de la ejecución).
+   */
+  async discard(
+    executionId: string,
+    dirs: readonly string[],
+    onLog?: (line: string) => void,
+  ): Promise<void> {
+    const tag = this.executionOf(executionId).tag;
+    this.executions.delete(executionId);
+    await this.down(tag);
+    for (const dir of dirs) if (existsSync(dir)) await this.chown(dir);
+    onLog?.(
+      'Entorno borrado (contenedores, redes y volúmenes de la ejecución)',
+    );
   }
 
   /** Baja y borra todo lo de una ejecución. */

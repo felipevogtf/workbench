@@ -6,7 +6,7 @@ import { ExecutionsApi } from './executions.api';
 import { IssueExecutionsStore } from './issue-executions.store';
 
 describe('IssueExecutionsStore', () => {
-  let api: Record<'listByIssue' | 'start', ReturnType<typeof vi.fn>>;
+  let api: Record<'listByIssue' | 'start' | 'cancel', ReturnType<typeof vi.fn>>;
   let store: IssueExecutionsStore;
   let toast: Toast;
 
@@ -15,6 +15,7 @@ describe('IssueExecutionsStore', () => {
     api = {
       listByIssue: vi.fn(() => of([execution('b', 'completed'), execution('a', 'failed')])),
       start: vi.fn(),
+      cancel: vi.fn(),
     };
     TestBed.configureTestingModule({
       providers: [IssueExecutionsStore, { provide: ExecutionsApi, useValue: api }],
@@ -44,6 +45,37 @@ describe('IssueExecutionsStore', () => {
     await vi.advanceTimersByTimeAsync(10_000);
 
     expect(api.listByIssue).not.toHaveBeenCalled();
+  });
+
+  it('stops the running execution and stops following it', async () => {
+    api.listByIssue.mockReturnValue(of([execution('c', 'running'), execution('a', 'failed')]));
+    await store.load('i1');
+    api.cancel.mockReturnValue(of(execution('c', 'cancelled')));
+
+    expect(await store.cancel()).toBe(true);
+
+    expect(api.cancel).toHaveBeenCalledWith('c');
+    expect(store.active()).toBeNull();
+    expect(store.executions()[0].status).toBe('cancelled');
+    expect(store.cancelling()).toBe(false);
+    api.listByIssue.mockClear();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(api.listByIssue).not.toHaveBeenCalled();
+  });
+
+  it('says why it could not stop it, and does nothing when nothing runs', async () => {
+    await store.load('i1');
+    expect(await store.cancel()).toBe(false);
+    expect(api.cancel).not.toHaveBeenCalled();
+
+    api.listByIssue.mockReturnValue(of([execution('c', 'running')]));
+    await store.load('i1');
+    api.cancel.mockReturnValue(throwError(() => new Error('boom')));
+    const error = vi.spyOn(toast, 'error');
+
+    expect(await store.cancel()).toBe(false);
+    expect(error).toHaveBeenCalled();
+    expect(store.active()?.id).toBe('c');
   });
 
   it('adds a started execution to the top and follows it', async () => {

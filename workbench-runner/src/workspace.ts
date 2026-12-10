@@ -161,6 +161,17 @@ export class Workspaces {
     await git(['push', '--set-upstream', 'origin', branch], { cwd: dir });
   }
 
+  /** La carpeta de trabajo de una rama en este equipo, o `null` si no tiene. */
+  async dirOf(
+    repo: { fullName: string },
+    branch: string,
+  ): Promise<string | null> {
+    const clone = this.inside('repos', repo.fullName.replace('/', '__'));
+    if (!existsSync(clone)) return null;
+    const dir = await this.worktreeOf(clone, branch);
+    return dir && existsSync(dir) ? dir : null;
+  }
+
   /** Quita el worktree de una rama ya publicada; la rama y el clon se conservan. */
   async release(repo: { fullName: string }, branch: string): Promise<void> {
     const clone = this.inside('repos', repo.fullName.replace('/', '__'));

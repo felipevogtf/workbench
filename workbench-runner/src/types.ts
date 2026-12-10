@@ -1,9 +1,10 @@
 /**
  * `final` es la revisión de toda la rama que el usuario pide cuando la ejecución ya terminó; `chat` es una pregunta del
- * usuario a Lucy, que contesta mirando la rama de la ejecución sin cambiarla.
+ * usuario a Lucy, que contesta mirando la rama de la ejecución sin cambiarla; `cleanup` llega al detener una ejecución: baja
+ * su entorno y quita sus carpetas de trabajo, sin agente.
  */
 export type JobKind =
-  'tickets' | 'develop' | 'review' | 'publish' | 'final' | 'chat';
+  'tickets' | 'develop' | 'review' | 'publish' | 'final' | 'chat' | 'cleanup';
 
 /** Un trabajo tal como lo manda el servidor (`runner/jobs/claim`). */
 export interface RunnerJob {

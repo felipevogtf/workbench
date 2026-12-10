@@ -65,6 +65,7 @@ export const ICONS = {
     paths: ['M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z'],
   },
   play: { viewBox: '0 0 24 24', kind: 'stroke', paths: ['M5 3l14 9-14 9V3z'] },
+  stop: { viewBox: '0 0 24 24', kind: 'stroke', paths: ['M6 6h12v12H6z'] },
   'chevron-down': { viewBox: '0 0 24 24', kind: 'stroke', paths: ['m6 9 6 6 6-6'] },
   'chevron-right': { viewBox: '0 0 24 24', kind: 'stroke', paths: ['m9 18 6-6-6-6'] },
   'chevron-left': { viewBox: '0 0 24 24', kind: 'stroke', paths: ['m15 18-6-6 6-6'] },
