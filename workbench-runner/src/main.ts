@@ -39,10 +39,13 @@ async function check(): Promise<number> {
     'Instala Claude Code o configura claudeBin',
   );
 
-  const identity = spawnSync('git', ['config', 'user.email'], {
-    encoding: 'utf8',
-  });
-  if (identity.stdout.trim())
+  // Los commits los hace quien trabaja: el agente, si corre aparte.
+  const asAgent = (...args: string[]) => {
+    const [program, ...rest] = [...(config.agent?.command ?? []), ...args];
+    return spawnSync(program, rest, { encoding: 'utf8' });
+  };
+  const identity = asAgent('git', 'config', 'user.email');
+  if ((identity.stdout ?? '').trim())
     ok(`git firma los commits como ${identity.stdout.trim()}`);
   else
     bad(
@@ -54,10 +57,6 @@ async function check(): Promise<number> {
 
   if (config.agent) {
     const command = config.agent.command;
-    const asAgent = (...args: string[]) => {
-      const [program, ...rest] = [...command, ...args];
-      return spawnSync(program, rest, { encoding: 'utf8' });
-    };
     const who = asAgent('id', '-un');
     if (who.status !== 0)
       bad(`no se puede correr como el agente: ${(who.stderr || '').trim()}`);

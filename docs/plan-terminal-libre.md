@@ -2,7 +2,7 @@
 
 Plan del punto 1 de [sandbox-y-capacidades.md](sandbox-y-capacidades.md), escrito el 2026-12-10.
 
-**Estado:** fase 0 probada. Fase 1 preparada (falta el cambio). Fase 2 programada y probada en la distro, sin desplegar. Fases 6 y 7 desplegadas el 2026-12-10. Lo demás, pendiente.
+**Estado:** fases 0, 1, 2, 6 y 7 hechas y en uso (2026-12-10). Falta probar las fases 1 y 2 con una ejecución real. Siguen las fases 3, 4 y 5.
 
 **Objetivo:** que los agentes del runner (desarrollador, revisor, revisión final y, más adelante, el chat del organizador) tengan una terminal
 libre, para dejar de programar en el runner cómo se levanta cada proyecto y qué comandos puede correr el agente, sin que puedan leer las
@@ -122,6 +122,21 @@ Esta fase necesita la fase 2 para funcionar de punta a punta: se hacen juntas, y
 (Docker sin root de `agent` andando, con el mismo arreglo de red de la fase 0; `agent` sigue en el grupo `docker` y su Docker por
 defecto sigue siendo el de root hasta el cambio). El lanzador recibe las variables como argumentos (`wb-as-agent VAR=valor… comando`),
 porque `sudo` borra el entorno. Quedan para el cambio, con la fase 2 lista: 2, 7, 8, 9 y 10, y sacar a `agent` del grupo `docker`.
+
+**Cambio hecho (2026-12-10):** el runner corre como `wb-runner` (código en `/home/wb-runner/workbench`, clones en
+`/home/wb-runner/work`) y el agente trabaja en `/home/agent/wb`, con su Docker sin root, detrás del firewall (`wb-firewall.service`). El
+Docker con root está apagado. Lo que se decidió en el camino:
+
+- **Paso 9, Composer:** no hay llave de Bitbucket para el agente. Los paquetes privados de dsarhoya salen solo de la caché de dependencias
+  (`/home/agent/wb/deps`), que ya los tiene. Queda pendiente migrar esos paquetes para no depender de la caché.
+- **Bitbucket por SSH** ahora se llama `ssh.bitbucket.org` (mismas llaves de servidor): el `~/.ssh/config` de `wb-runner` lo usa con
+  `HostKeyAlias bitbucket.org`.
+- **El código del runner** también tiene grupo `wb` (`g+rX`, `setgid`): el agente tiene que poder leer `dist/agent-main.js`.
+  `runner.config.json` sigue en `600`.
+- `npm run check` pasa entero: el agente no lee la configuración, ni las llaves, ni los secretos, ni el socket del Docker con root.
+
+**Volver atrás:** `/root/wb-scripts/f1-atras.sh` en la distro deja todo como antes (`agent` con todo y `User=agent`), con el respaldo de
+`/root/wb-cambio-respaldo`.
 
 **Hecha cuando (junto con la fase 2):** una ejecución real funciona de punta a punta, y como `agent` no se puede leer ninguna llave, ni
 `runner.config.json`, ni usar el Docker con root.
