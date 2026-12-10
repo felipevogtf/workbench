@@ -83,7 +83,8 @@ export class TasksGatewayAdapter implements TasksGatewayPort {
           name: member.name,
         })) ?? [],
       groupId: await this.tasks.groupOf(issueId),
-      isConversation: !!group,
+      // No sirve mirar `group`: una conversación sin tickets no tiene miembros y llega en `null`.
+      isConversation: issue.isGroup,
     };
   }
 }

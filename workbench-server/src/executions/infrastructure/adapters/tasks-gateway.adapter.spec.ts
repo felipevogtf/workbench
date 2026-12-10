@@ -153,6 +153,23 @@ describe('TasksGatewayAdapter', () => {
     ]);
   });
 
+  it('knows a conversation with no tickets is still a conversation', async () => {
+    const conversation = issue({
+      isGroup: true,
+      isLocal: true,
+      externalId: null,
+      remoteSequence: null,
+    });
+
+    // Sin tickets no hay contexto de grupo (`groupContext` da null).
+    const task = await adapter(conversation, null).getTask('i1');
+
+    expect(task).toMatchObject({ isConversation: true, key: null });
+    expect(
+      (await adapter(issue(), project('MEL')).getTask('i1'))?.isConversation,
+    ).toBe(false);
+  });
+
   it('says which group a task belongs to', async () => {
     const task = await adapter(issue(), project('MEL'), {
       groupOf: () => Promise.resolve('g1'),
