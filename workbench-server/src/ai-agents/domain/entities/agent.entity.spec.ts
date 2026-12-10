@@ -103,6 +103,24 @@ describe('Agent', () => {
     ).toThrow(/not allowed/);
   });
 
+  it('lets the agents that run on the PC choose any plugin', () => {
+    const developer = Agent.create({
+      ...valid,
+      module: 'task-developer',
+      allowedTools: ['Read', 'plugin:ponytail'],
+    });
+    expect(developer.allowedTools).toEqual(['Read', 'plugin:ponytail']);
+
+    for (const [module, tool] of [
+      ['task-chat', 'plugin:ponytail'],
+      ['task-developer', 'plugin:../etc'],
+    ] as const) {
+      expect(() =>
+        Agent.create({ ...valid, module, allowedTools: [tool] }),
+      ).toThrow(/not allowed/);
+    }
+  });
+
   it('rejects a tool that its module does not allow', () => {
     expect(() =>
       Agent.create({

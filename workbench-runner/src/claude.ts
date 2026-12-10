@@ -27,6 +27,8 @@ export interface ClaudeRun {
   mcpConfig?: string;
   /** Otras carpetas a las que el agente puede acceder además de la de trabajo (`--add-dir`). */
   addDirs?: string[];
+  /** Plugins que se cargan solo en esta sesión (`--plugin-dir`). Con alguno, sus skills quedan disponibles. */
+  pluginDirs?: string[];
   prompt: string;
   cwd: string;
   /** Variables que se suman a las del runner (por ejemplo, el proyecto de Docker del agente). */
@@ -228,8 +230,10 @@ export function claudeArgs(run: ClaudeRun): string[] {
     // Menos tokens en cada turno: solo las herramientas que puede usar, sin la lista de skills y comandos de Claude Code.
     '--tools',
     builtinTools(run.tools).join(','),
-    '--disable-slash-commands',
   ];
+  if (run.pluginDirs?.length)
+    args.push(...run.pluginDirs.flatMap((dir) => ['--plugin-dir', dir]));
+  else args.push('--disable-slash-commands');
   // Lo que cambia de una carpeta a otra va al primer mensaje: trabajos seguidos reutilizan el caché del prompt de sistema.
   if (!run.replaceSystemPrompt)
     args.push('--exclude-dynamic-system-prompt-sections');

@@ -81,6 +81,18 @@ revisión final y chat del organizador; el runner descarta lo que dejen los que 
 
 ## 2. Plugins y skills para los agentes
 
+**Hecho (2026-12-10), más simple que la propuesta de abajo:**
+
+- Instalar un plugin es clonarlo, con la versión fija y después de revisar sus hooks, en `/opt/wb-plugins/<nombre>` de la distro (como
+  root: el agente lo lee pero no lo puede cambiar). Ponytail: `git clone --depth 1 --branch v5.3.3 https://github.com/DietrichGebert/ponytail.git`.
+- El runner avisa en cada latido cuáles tiene; la app los muestra como casillas en «Plugins» al editar un agente de tickets, desarrollo o
+  revisión. Lo marcado se guarda como `plugin:<nombre>` junto a sus herramientas.
+- El runner carga con `--plugin-dir` los marcados, permite la herramienta `Skill` y apaga las skills que trae Claude Code
+  (`CLAUDE_CODE_DISABLE_BUNDLED_SKILLS=1`). Probado en la distro: Ponytail se activa con `-p` y `--setting-sources project`.
+- No incluido: los agentes que corren en el servidor (Gloria, revisión de PR) ni skills sueltas sin plugin.
+
+La propuesta original:
+
 **Hoy:** el runner lanza `claude` con `--setting-sources project`, a propósito, para que el agente no cargue la configuración personal del
 usuario. Eso deja fuera los skills y plugins instalados en el usuario, y los del repo (`.claude/skills`) no se usan porque los repos no se
 tocan. Ningún agente recibe skills ni plugins.

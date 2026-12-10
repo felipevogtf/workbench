@@ -143,6 +143,13 @@
         <app-tools-picker [options]="toolOptions()" [(selected)]="tools" />
       </section>
 
+      @if (pluginOptions().length > 0) {
+        <section class="form__tools">
+          <h4>Plugins</h4>
+          <app-tools-picker legend="Plugins" [options]="pluginOptions()" [(selected)]="tools" />
+        </section>
+      }
+
       <div class="form__actions">
         <a app-button variant="secondary" [routerLink]="base">Cancelar</a>
         <button app-button type="submit" [loading]="saving()">

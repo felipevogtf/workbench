@@ -25,6 +25,12 @@ export class RunnersController {
     return (await this.runners.findAll()).map(toRunnerDto);
   }
 
+  /** Los plugins instalados en los runners (vacío si ninguno se ha conectado desde que arrancó el servidor). */
+  @Get('plugins')
+  plugins(): string[] {
+    return this.runners.plugins();
+  }
+
   /** Crea un runner y devuelve su token, que no se vuelve a mostrar. */
   @Post()
   async create(@Body() dto: CreateRunnerDto): Promise<CreatedRunnerDto> {

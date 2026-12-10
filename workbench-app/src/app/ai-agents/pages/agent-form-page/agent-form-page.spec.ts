@@ -21,7 +21,14 @@ describe('AgentFormPage', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
-        { provide: AgentsApi, useValue: { providers: () => of(providers), list: () => of([]) } },
+        {
+          provide: AgentsApi,
+          useValue: {
+            providers: () => of(providers),
+            list: () => of([]),
+            plugins: () => of(['ponytail']),
+          },
+        },
       ],
     });
     const fixture = TestBed.createComponent(AgentFormPage);
@@ -53,6 +60,18 @@ describe('AgentFormPage', () => {
 
     expect(options(root, 'agent-model')).toEqual(['', 'auto', 'gpt-5']);
     expect(root.querySelector<HTMLSelectElement>('#agent-model')?.value).toBe('auto');
+  });
+
+  it('offers the plugins installed on the computer, unchecked', async () => {
+    const root: HTMLElement = (await render()).nativeElement;
+
+    const sections = [...root.querySelectorAll('.form__tools')];
+    expect(sections.map((section) => section.querySelector('h4')?.textContent)).toEqual([
+      'Herramientas permitidas',
+      'Plugins',
+    ]);
+    expect(sections[1].textContent).toContain('ponytail');
+    expect(sections[1].querySelector<HTMLInputElement>('input')?.checked).toBe(false);
   });
 
   describe('as a worker', () => {

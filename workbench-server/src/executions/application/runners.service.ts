@@ -16,6 +16,9 @@ export function hashToken(token: string): string {
 /** Alta, baja y autenticación de los runners (los programas que ejecutan el trabajo en un PC). */
 @Injectable()
 export class RunnersService {
+  /** Lo que cada runner dijo tener instalado. En memoria: lo repite en cada latido. */
+  private readonly installed = new Map<string, string[]>();
+
   constructor(
     @Inject(RUNNER_REPOSITORY_PORT)
     private readonly runners: RunnerRepositoryPort,
@@ -80,6 +83,15 @@ export class RunnersService {
   async touch(runner: Runner): Promise<boolean> {
     runner.introduce({});
     return this.runners.markSeen(runner.id);
+  }
+
+  reportPlugins(runnerId: string, plugins: string[]): void {
+    this.installed.set(runnerId, plugins);
+  }
+
+  /** Los plugins que tiene alguno de los runners, para ofrecerlos al editar un agente. */
+  plugins(): string[] {
+    return [...new Set([...this.installed.values()].flat())].sort();
   }
 
   /** `true` si algún runner dio señales hace poco. */

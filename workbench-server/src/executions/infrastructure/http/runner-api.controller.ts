@@ -78,6 +78,7 @@ export class RunnerApiController {
     @CurrentRunner() runner: Runner,
     @Body() dto: RunnerHeartbeatDto,
   ): Promise<{ stop: string[]; probe: boolean }> {
+    this.runners.reportPlugins(runner.id, dto.plugins ?? []);
     const stop = await this.jobs.heartbeat(runner, dto.runningJobIds);
     // Si el usuario pidió actualizar cómo va el plan, el runner hace una medida mínima.
     return { stop, probe: this.usage.takeRefreshRequest() };

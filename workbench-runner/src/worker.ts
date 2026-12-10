@@ -3,6 +3,7 @@ import { ApiError, type ServerApi } from './api';
 import type { RunnerConfig } from './config';
 import type { Environments } from './environment';
 import { InProcessExecutor, type Executor } from './executor';
+import { installedPlugins } from './plugins';
 import type { JobOutcome, JobUsage, RunnerJob } from './types';
 import type { Workspaces } from './workspace';
 
@@ -112,9 +113,10 @@ export class Worker {
     // Un entorno que nadie usa hace rato (ejecución cancelada o caída) no se queda gastando recursos.
     void this.executor.sweepIdle().catch(() => undefined);
     try {
-      const { stop, probe } = await this.api.heartbeat([
-        ...this.running.keys(),
-      ]);
+      const { stop, probe } = await this.api.heartbeat(
+        [...this.running.keys()],
+        installedPlugins(this.config.pluginsDir),
+      );
       if (probe) void this.probe();
       for (const id of stop) {
         const running = this.running.get(id);

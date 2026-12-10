@@ -15,6 +15,8 @@ export interface RunnerConfig {
   claudeBin: string;
   /** Argumentos que van antes de los de Claude (para lanzarlo a través de otro programa). */
   claudeBinArgs: string[];
+  /** Carpeta con los plugins de Claude Code instalados, uno por subcarpeta; cada agente usa los que tenga marcados. */
+  pluginsDir: string;
   /** Tope de gasto de cada trabajo de un agente, en dólares. */
   maxBudgetUsd: number;
   /** Tiempo máximo de cada tipo de trabajo, en minutos. */
@@ -57,6 +59,7 @@ export interface AgentConfig {
 
 export const DEFAULT_CONFIG = {
   claudeBin: 'claude',
+  pluginsDir: '/opt/wb-plugins',
   maxBudgetUsd: 5,
   timeoutMinutes: {
     tickets: 25,
@@ -242,6 +245,7 @@ export function loadConfig(
     claudeBinArgs: Array.isArray(raw.claudeBinArgs)
       ? raw.claudeBinArgs.map(String)
       : [],
+    pluginsDir: text(raw.pluginsDir) || DEFAULT_CONFIG.pluginsDir,
     maxBudgetUsd: budget,
     timeoutMinutes: { ...DEFAULT_CONFIG.timeoutMinutes, ...timeouts },
     allowedTools: {

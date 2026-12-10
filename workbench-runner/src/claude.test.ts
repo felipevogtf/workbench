@@ -253,6 +253,15 @@ describe('claudeArgs', () => {
     assert.equal(none[none.indexOf('--tools') + 1], '');
   });
 
+  it('loads the plugins of the agent, with their skills', () => {
+    const args = claudeArgs(run({ pluginDirs: ['/opt/wb-plugins/ponytail'] }));
+    assert.equal(
+      args[args.indexOf('--plugin-dir') + 1],
+      '/opt/wb-plugins/ponytail',
+    );
+    assert.ok(!args.includes('--disable-slash-commands'));
+  });
+
   it('leaves out the skills list and moves the per-folder sections out of the default system prompt', () => {
     assert.ok(claudeArgs(run()).includes('--disable-slash-commands'));
     assert.ok(

@@ -6,6 +6,7 @@ import {
   DEFAULT_MODULE,
   MODULE_TOOLS,
   isAgentModule,
+  isPluginTool,
 } from '@ai-agents/domain/modules';
 import {
   AGENT_EFFORTS,
@@ -149,7 +150,7 @@ export class Agent {
 
     const allowed = MODULE_TOOLS[props.module];
     const forbidden = props.allowedTools.filter(
-      (tool) => !allowed.includes(tool),
+      (tool) => !allowed.includes(tool) && !isPluginTool(props.module, tool),
     );
     if (forbidden.length > 0) {
       throw new DomainError(

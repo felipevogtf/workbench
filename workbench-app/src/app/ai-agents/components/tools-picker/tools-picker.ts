@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, input, model } from '@angular/core';
 import { Checkbox } from '@shared/ui/checkbox/checkbox';
+import { PLUGIN_PREFIX } from '../../models/agent';
 
 /** Casillas de herramientas permitidas. `[(selected)]` es la lista de las marcadas. */
 @Component({
@@ -8,10 +9,10 @@ import { Checkbox } from '@shared/ui/checkbox/checkbox';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <fieldset>
-      <legend class="visually-hidden">Herramientas permitidas</legend>
+      <legend class="visually-hidden">{{ legend() }}</legend>
       @for (tool of options(); track tool) {
         <app-checkbox [value]="selected().includes(tool)" (valueChange)="toggle(tool, $event)">
-          <code>{{ tool }}</code>
+          <code>{{ label(tool) }}</code>
         </app-checkbox>
       }
     </fieldset>
@@ -42,6 +43,12 @@ import { Checkbox } from '@shared/ui/checkbox/checkbox';
 export class ToolsPicker {
   readonly options = input.required<readonly string[]>();
   readonly selected = model.required<string[]>();
+  readonly legend = input('Herramientas permitidas');
+
+  /** El título de la sección ya dice que es un plugin. */
+  protected label(tool: string): string {
+    return tool.startsWith(PLUGIN_PREFIX) ? tool.slice(PLUGIN_PREFIX.length) : tool;
+  }
 
   protected toggle(tool: string, checked: boolean): void {
     this.selected.update((current) =>

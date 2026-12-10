@@ -17,6 +17,20 @@ export type AgentModule = (typeof AGENT_MODULES)[number];
 
 export const DEFAULT_MODULE: AgentModule = 'pr-review';
 
+/** Los módulos cuyos agentes corren en el PC, donde están instalados los plugins. */
+const PLUGIN_MODULES: readonly AgentModule[] = [
+  'task-tickets',
+  'task-developer',
+  'task-reviewer',
+];
+
+/** Un plugin elegido viaja en la lista de herramientas (`plugin:ponytail`); el runner decide si lo tiene. */
+export function isPluginTool(module: AgentModule, tool: string): boolean {
+  return (
+    PLUGIN_MODULES.includes(module) && /^plugin:[a-z0-9][\w.-]*$/i.test(tool)
+  );
+}
+
 export function isAgentModule(value: string): value is AgentModule {
   return (AGENT_MODULES as readonly string[]).includes(value);
 }

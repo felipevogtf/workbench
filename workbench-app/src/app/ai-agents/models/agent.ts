@@ -111,6 +111,16 @@ export interface AgentInput {
   level?: AgentLevel | null;
 }
 
+/** Un plugin elegido viaja en la lista de herramientas, como `plugin:ponytail`. */
+export const PLUGIN_PREFIX = 'plugin:';
+
+/** Los módulos cuyos agentes corren en el PC, donde están instalados los plugins. */
+export const PLUGIN_MODULES: readonly AgentModule[] = [
+  'task-tickets',
+  'task-developer',
+  'task-reviewer',
+];
+
 /** Cómo se llama el agente en pantalla: su nombre para mostrar o, si no tiene, el técnico. */
 export function agentLabel(agent: Pick<Agent, 'name' | 'displayName'>): string {
   return agent.displayName?.trim() || agent.name;

@@ -30,6 +30,11 @@ export class AgentsApi {
     return this.http.delete<void>(`${this.url}/${id}`);
   }
 
+  /** Los plugins instalados en los runners; los nombres, sin el prefijo. */
+  plugins(): Observable<string[]> {
+    return this.http.get<string[]>(`${this.base}/runners/plugins`);
+  }
+
   providers(): Observable<ProviderStatus[]> {
     return this.http.get<ProviderStatus[]>(`${this.base}/agent-providers`);
   }

@@ -22,8 +22,10 @@ import { Skeleton } from '@shared/ui/skeleton/skeleton';
 import { TextInput } from '@shared/ui/text-input/text-input';
 import { Textarea } from '@shared/ui/textarea/textarea';
 import { Toast } from '@shared/ui/toast/toast';
+import { firstValueFrom } from 'rxjs';
 import { AvatarPicker } from '../../components/avatar-picker/avatar-picker';
 import { ToolsPicker } from '../../components/tools-picker/tools-picker';
+import { AgentsApi } from '../../data-access/agents.api';
 import { AgentsStore } from '../../data-access/agents.store';
 import { ProvidersStore } from '../../data-access/providers.store';
 import {
@@ -35,6 +37,8 @@ import {
   LEVEL_OPTIONS,
   MODULE_TOOLS,
   MODULE_OPTIONS,
+  PLUGIN_MODULES,
+  PLUGIN_PREFIX,
 } from '../../models/agent';
 
 type RequiredField = 'name' | 'module' | 'provider' | 'model' | 'systemPrompt';
@@ -66,6 +70,7 @@ export class AgentFormPage {
   readonly id = input<string>();
 
   private readonly store = inject(AgentsStore);
+  private readonly api = inject(AgentsApi);
   private readonly providersStore = inject(ProvidersStore);
   private readonly router = inject(Router);
   private readonly toast = inject(Toast);
@@ -105,6 +110,18 @@ export class AgentFormPage {
   /** Herramientas que ofrece el módulo elegido (cada módulo tiene su lista de solo lectura). */
   protected readonly toolOptions = computed(() => MODULE_TOOLS[this.module() as AgentModule]);
 
+  private readonly installedPlugins = signal<string[]>([]);
+  /** Los instalados en el PC, más los que el agente ya tiene (con el PC apagado no se sabe cuáles hay). */
+  protected readonly pluginOptions = computed(() => {
+    if (!PLUGIN_MODULES.includes(this.module() as AgentModule)) return [];
+    return [
+      ...new Set([
+        ...this.installedPlugins().map((name) => PLUGIN_PREFIX + name),
+        ...this.tools().filter((tool) => tool.startsWith(PLUGIN_PREFIX)),
+      ]),
+    ].sort();
+  });
+
   private readonly provider = toSignal(this.form.controls.provider.valueChanges, {
     initialValue: this.form.controls.provider.value,
   });
@@ -135,6 +152,7 @@ export class AgentFormPage {
 
   constructor() {
     void this.providersStore.load();
+    void this.loadPlugins();
 
     effect(() => {
       const id = this.id();
@@ -206,6 +224,11 @@ export class AgentFormPage {
     } finally {
       this.saving.set(false);
     }
+  }
+
+  /** Si falla, el formulario sigue sirviendo: solo no ofrece plugins nuevos. */
+  private async loadPlugins(): Promise<void> {
+    this.installedPlugins.set(await firstValueFrom(this.api.plugins()).catch(() => []));
   }
 
   private async load(id: string): Promise<void> {

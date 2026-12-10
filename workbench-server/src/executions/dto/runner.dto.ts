@@ -53,6 +53,14 @@ export class RunnerHeartbeatDto {
   @IsArray()
   @IsString({ each: true })
   runningJobIds!: string[];
+
+  /** Los plugins de Claude Code instalados en ese PC. */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(50)
+  @IsString({ each: true })
+  @MaxLength(60, { each: true })
+  plugins?: string[];
 }
 
 export class AwsCommandDto {

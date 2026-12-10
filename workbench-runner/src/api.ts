@@ -28,9 +28,11 @@ export class ServerApi {
   /** Responde los trabajos que debe detener y si el usuario pidió actualizar cómo va el plan. */
   async heartbeat(
     runningJobIds: string[],
+    plugins: string[] = [],
   ): Promise<{ stop: string[]; probe: boolean }> {
     const response = (await this.post('/runner/heartbeat', {
       runningJobIds,
+      plugins,
     })) as { stop?: string[]; probe?: boolean };
     return { stop: response?.stop ?? [], probe: response?.probe === true };
   }

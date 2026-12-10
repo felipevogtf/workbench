@@ -120,6 +120,7 @@ export function testConfig(
     token: 'wbr_test',
     workDir: tempDir('work'),
     claudeBin: process.execPath,
+    pluginsDir: '',
     claudeBinArgs: [FAKE_CLAUDE],
     maxBudgetUsd: 5,
     timeoutMinutes: { ...DEFAULT_CONFIG.timeoutMinutes },

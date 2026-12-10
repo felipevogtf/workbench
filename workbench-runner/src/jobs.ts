@@ -10,6 +10,7 @@ import {
 import { awsNotice } from './aws';
 import { environmentTools, type Environments } from './environment';
 import { git } from './git';
+import { PLUGIN_PREFIX, pluginsRule, selectPlugins } from './plugins';
 import { clearScratch, ignoreScratch } from './scratch';
 import {
   discardSubmoduleChanges,
@@ -314,6 +315,12 @@ async function runJobSteps(
     }
   }
   watch.lap('codegraph');
+  const plugins = selectPlugins(agent.allowedTools, context.config.pluginsDir);
+  if (plugins.missing.length > 0) {
+    context.onLog(
+      `Plugins que este PC no tiene instalados: ${plugins.missing.join(', ')}`,
+    );
+  }
   const aws = effectiveTools(
     agent.allowedTools,
     context.config.allowedTools[job.kind],
@@ -349,8 +356,11 @@ También se levantaron los entornos de ${alsoUp.join(', ')}, solo para que sus d
       : []),
     // El grafo es de solo lectura: lo decide el runner, como el entorno.
     ...(graphed.length > 0 ? [CODEGRAPH_TOOL] : []),
+    ...(plugins.names.length > 0 ? ['Skill'] : []),
   ];
-  const dropped = agent.allowedTools.filter((tool) => !tools.includes(tool));
+  const dropped = agent.allowedTools.filter(
+    (tool) => !tools.includes(tool) && !tool.startsWith(PLUGIN_PREFIX),
+  );
   if (dropped.length > 0) {
     context.onLog(
       `Herramientas que este runner no permite y se quitaron: ${dropped.join(', ')}`,
@@ -363,10 +373,11 @@ También se levantaron los entornos de ${alsoUp.join(', ')}, solo para que sus d
       bin: context.config.claudeBin,
       binArgs: context.config.claudeBinArgs,
       model: agent.model,
-      systemPrompt:
-        graphed.length > 0
-          ? `${agent.systemPrompt}\n\n${CODEGRAPH_SYSTEM_RULE}`
-          : agent.systemPrompt,
+      systemPrompt: [
+        agent.systemPrompt,
+        ...(graphed.length > 0 ? [CODEGRAPH_SYSTEM_RULE] : []),
+        ...(plugins.names.length > 0 ? [pluginsRule(plugins.names)] : []),
+      ].join('\n\n'),
       effort: agent.effort,
       tools,
       mcpConfig:
@@ -374,9 +385,17 @@ También se levantaron los entornos de ${alsoUp.join(', ')}, solo para que sus d
           ? codegraphMcpConfig(codegraph)
           : undefined,
       addDirs: consult.map((other) => other.dir),
+      pluginDirs: plugins.dirs,
       prompt,
       cwd: workspace.dir,
-      env: { ...environment?.processEnv, ...(aws ? {} : NO_AWS) },
+      env: {
+        ...environment?.processEnv,
+        ...(aws ? {} : NO_AWS),
+        // Con plugins se cargan las skills: que sean las elegidas, no las que trae Claude Code.
+        ...(plugins.names.length > 0
+          ? { CLAUDE_CODE_DISABLE_BUNDLED_SKILLS: '1' }
+          : {}),
+      },
       timeoutMs: context.config.timeoutMinutes[job.kind] * 60_000,
       maxBudgetUsd: context.config.maxBudgetUsd,
       onLog: context.onLog,
