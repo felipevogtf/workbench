@@ -299,6 +299,8 @@
         (assigned)="assignOpen($event)"
         (noteAdded)="leaveNote($event)"
         (reopened)="reopen($event)"
+        [discardable]="execution.status === 'failed'"
+        (discarded)="discard()"
         (dismissed)="closePanel()"
         (selectJob)="pickJob($event)"
       />

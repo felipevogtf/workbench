@@ -457,6 +457,24 @@ export class ExecutionsService {
   }
 
   /**
+   * Descarta el ticket que hizo fallar la ejecución y sigue sin él: con el próximo ticket pendiente o, si no queda ninguno,
+   * publicando la rama (si ya tenía PR, la actualiza). Así se sale de un ticket mal creado sin perder lo demás.
+   */
+  async discardTicket(
+    executionId: string,
+    ticketId: string,
+  ): Promise<Execution> {
+    const execution = await this.executions.findById(executionId);
+    if (!execution) {
+      throw DomainError.notFound(`Execution with id ${executionId} not found`);
+    }
+    execution.discardFailedTicket(ticketId);
+    execution.resume();
+    await this.startNextTicket(execution);
+    return this.executions.save(execution);
+  }
+
+  /**
    * Suma tickets (un hotfix, algo que no se consideró al inicio) a una ejecución completada: se desarrollan y se revisan como
    * los demás, en la misma rama, y al terminar se sube de nuevo para que la PR abierta se actualice.
    */

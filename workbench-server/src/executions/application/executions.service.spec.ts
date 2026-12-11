@@ -1105,6 +1105,35 @@ describe('ExecutionsService', () => {
       criteria: ['Responde 200'],
     };
 
+    describe('discarding the ticket that made it fail', () => {
+      it('goes on without it, updates the pull request and completes again', async () => {
+        const id = await finished();
+        const prUrl = (await current(id)).pullRequestUrl;
+        await service.addTickets(id, [HOTFIX]);
+        await answer({}, false, 'no hizo cambios');
+        expect((await current(id)).status).toBe('failed');
+        const wrong = (await current(id)).tickets[2];
+
+        await service.discardTicket(id, wrong.id);
+
+        expect((await current(id)).tickets).toHaveLength(2);
+        expect(jobs.items.at(-1)?.kind).toBe('publish');
+        await answer({ baseBranch: 'main' });
+        const execution = await current(id);
+        expect(execution.status).toBe('completed');
+        expect(execution.pullRequestUrl).toBe(prUrl);
+      });
+
+      it('refuses a ticket that is done, or an execution that did not fail', async () => {
+        const id = await finished();
+        const done = (await current(id)).tickets[0];
+
+        await expect(service.discardTicket(id, done.id)).rejects.toThrow(
+          'failed',
+        );
+      });
+    });
+
     describe('reopening a ticket', () => {
       it('sends it back to development with the note, reviews only the correction and updates the pull request', async () => {
         const id = await finished();

@@ -94,6 +94,11 @@ export class ExecutionStore {
     return this.act((id) => this.api.addNote(id, ticketId, text));
   }
 
+  /** Quita el ticket que hizo fallar la ejecución (sin commits) y sigue sin él. */
+  async discardTicket(ticketId: string): Promise<boolean> {
+    return this.act((id) => this.api.discardTicket(id, ticketId));
+  }
+
   /** Reabre un ticket terminado con una nota: vuelve a desarrollo y revisión. */
   async reopenTicket(ticketId: string, text: string): Promise<boolean> {
     return this.act((id) => this.api.reopenTicket(id, ticketId, text));

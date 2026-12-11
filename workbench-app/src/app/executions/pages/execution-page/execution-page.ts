@@ -357,6 +357,19 @@ export class ExecutionPage {
     if (ticketId) void this.store.reopenTicket(ticketId, text);
   }
 
+  /** Descarta el ticket abierto, después de confirmarlo. */
+  protected async discard(): Promise<void> {
+    const ticket = this.panelCard()?.ticket;
+    if (!ticket) return;
+    const confirmed = await this.confirm.ask({
+      title: 'Descartar el ticket',
+      message: `Se quita «${ticket.title}» y la ejecución sigue sin él. Solo se puede si no dejó cambios en la rama.`,
+      confirmLabel: 'Descartar',
+      tone: 'danger',
+    });
+    if (confirmed && (await this.store.discardTicket(ticket.id))) this.closePanel();
+  }
+
   /** Pide la revisión de toda la rama. */
   protected requestFinalReview(): void {
     void this.store.requestFinalReview();

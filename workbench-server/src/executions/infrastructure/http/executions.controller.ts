@@ -186,6 +186,16 @@ export class ExecutionsController {
     );
   }
 
+  /** Quita el ticket que hizo fallar la ejecución (sin commits) y sigue sin él. */
+  @Post('executions/:id/tickets/:ticketId/discard')
+  @HttpCode(202)
+  async discardTicket(
+    @Param('id') id: string,
+    @Param('ticketId') ticketId: string,
+  ): Promise<ExecutionResponseDto> {
+    return this.toDto(await this.executions.discardTicket(id, ticketId));
+  }
+
   /** Suma tickets (un hotfix, lo que no se consideró) a una ejecución completada. */
   @Post('executions/:id/tickets')
   @HttpCode(202)

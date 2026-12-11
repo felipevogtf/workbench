@@ -553,6 +553,35 @@ export class Execution {
     this.setStage('publish', 'pending');
   }
 
+  /**
+   * Quita el ticket que hizo fallar la ejecución (por ejemplo, uno creado en el repo equivocado) para que siga sin él. Solo si
+   * no dejó commits: lo que ya está en la rama no se puede sacar quitando el ticket.
+   */
+  discardFailedTicket(id: string): ExecutionTicket {
+    const ticket = this.ticket(id);
+    if (this.props.status !== 'failed') {
+      throw DomainError.conflict(
+        'A ticket can only be discarded while the execution is failed',
+      );
+    }
+    if (ticket.status === 'done') {
+      throw DomainError.conflict('A finished ticket cannot be discarded');
+    }
+    if (ticket.headSha && ticket.headSha !== ticket.startSha) {
+      throw DomainError.conflict(
+        'The ticket already left commits on the branch: it cannot be discarded',
+      );
+    }
+    if (this.props.tickets.length === 1) {
+      throw DomainError.conflict(
+        'It is the only ticket: cancel the execution instead',
+      );
+    }
+    this.props.tickets = this.props.tickets.filter((each) => each !== ticket);
+    this.touch();
+    return ticket;
+  }
+
   /** Suma tickets a una ejecución que ya tiene los suyos. */
   addTickets(tickets: ExecutionTicket[]): void {
     this.props.tickets = [...this.props.tickets, ...tickets];

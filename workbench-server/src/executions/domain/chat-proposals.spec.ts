@@ -157,6 +157,17 @@ describe('extractProposals — new tickets', () => {
     ]);
   });
 
+  it('takes the repository the ticket names when the line does not say it', () => {
+    const { proposals } = extractProposals(
+      'TICKET | ACME api: mover el resolver | En el repo acme-api, mover la clase',
+      context('completed'),
+    );
+
+    expect(proposals).toEqual([
+      expect.objectContaining({ kind: 'ticket', repo: 'acme/api' }),
+    ]);
+  });
+
   it('ignores a repository that the task does not have', () => {
     const { proposals } = extractProposals(
       'TICKET complex | Ajuste | Hacer el ajuste | otra/cosa',

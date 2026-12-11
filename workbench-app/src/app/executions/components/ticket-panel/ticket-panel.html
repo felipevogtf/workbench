@@ -199,6 +199,26 @@
             </section>
           }
 
+          @if (discardable() && current.ticket.status !== 'done') {
+            <section class="block">
+              <h5>Descartar</h5>
+              <p class="muted">
+                Si este ticket está mal (por ejemplo, en el repositorio equivocado), descártalo: la
+                ejecución sigue sin él y actualiza la PR. Después puedes pedirle a Lucy uno nuevo.
+              </p>
+              <button
+                app-button
+                size="sm"
+                variant="secondary"
+                type="button"
+                [disabled]="busy()"
+                (click)="discarded.emit()"
+              >
+                Descartar el ticket
+              </button>
+            </section>
+          }
+
           @if (current.ticket.feedback?.length) {
             <app-alert tone="warning" heading="El revisor pidió cambios">
               <app-markdown-viewer [content]="list(current.ticket.feedback ?? [])" />

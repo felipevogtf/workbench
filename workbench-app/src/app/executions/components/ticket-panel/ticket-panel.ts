@@ -63,6 +63,9 @@ export class TicketPanel {
   readonly noteAdded = output<string>();
   /** El usuario reabre este ticket (ya hecho) con una nota de lo que hay que corregir. */
   readonly reopened = output<string>();
+  /** La ejecución falló: un ticket sin terminar y sin commits se puede descartar para seguir sin él. */
+  readonly discardable = input(false);
+  readonly discarded = output();
 
   private readonly picked = signal<PanelTab | null>(null);
   /** Sin ticket no hay detalle ni historia: solo el registro. */

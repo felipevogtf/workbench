@@ -192,7 +192,11 @@ function proposalOf(
       title: added[2].slice(0, MAX_TITLE),
       text: description.slice(0, MAX_DESCRIPTION),
       level: level ?? 'medium',
-      repo: context.repos.find((repo) => repo.toLowerCase() === wanted) ?? null,
+      repo:
+        context.repos.find((repo) => repo.toLowerCase() === wanted) ??
+        (wanted
+          ? null
+          : mentionedRepo(`${added[2]} ${description}`, context.repos)),
     };
   }
 
@@ -227,4 +231,20 @@ function proposalOf(
       : null;
   }
   return null;
+}
+
+/**
+ * Si el ticket no dice su repo pero nombra uno solo de la tarea («Repo miflota-web», «MiFlota web: …»), es ese: sin repo iría
+ * al primero, y un ticket en el repo equivocado termina sin cambios y hace fallar la ejecución.
+ */
+function mentionedRepo(text: string, repos: readonly string[]): string | null {
+  const lower = text.toLowerCase();
+  const found = repos.filter((repo) => {
+    const name = (repo.split('/')[1] ?? repo)
+      .toLowerCase()
+      .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      .replace(/-/g, '[\\s_-]');
+    return new RegExp(`(^|[^\\w-])${name}($|[^\\w-])`).test(lower);
+  });
+  return found.length === 1 ? found[0] : null;
 }

@@ -102,6 +102,13 @@ export class ExecutionsApi {
   }
 
   /** Reabre un ticket terminado de una ejecución completada, con una nota del usuario. */
+  discardTicket(id: string, ticketId: string): Observable<Execution> {
+    return this.http.post<Execution>(
+      `${this.base}/executions/${id}/tickets/${ticketId}/discard`,
+      {},
+    );
+  }
+
   reopenTicket(id: string, ticketId: string, text: string): Observable<Execution> {
     return this.http.post<Execution>(`${this.base}/executions/${id}/tickets/${ticketId}/reopen`, {
       text,
