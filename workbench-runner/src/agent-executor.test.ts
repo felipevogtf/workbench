@@ -5,7 +5,13 @@ import { after, describe, it } from 'node:test';
 import { AgentExecutor } from './agent-executor';
 import { git } from './git';
 import { Sources } from './sources';
-import { REPO, createRemote, tempDir, testConfig } from './test-helpers';
+import {
+  REPO,
+  createRemote,
+  createRemoteWithPrivateSubmodule,
+  tempDir,
+  testConfig,
+} from './test-helpers';
 import type { JobKind, RunnerJob } from './types';
 import { Workspaces } from './workspace';
 
@@ -187,6 +193,23 @@ describe('AgentExecutor', () => {
       });
     for (const file of walk(agentDir))
       assert.ok(!readFileSync(file, 'utf8').includes(config.token), file);
+  });
+});
+
+describe('Sources: submodules', () => {
+  it('the runner brings the submodules and the agent takes them from it, without keys', async () => {
+    const { bare, subBare } = createRemoteWithPrivateSubmodule();
+    const sources = new Sources(tempDir('runner'), {
+      'acme/web': bare,
+      'acme/mipedido': subBare,
+    });
+    await sources.update(REPO, BRANCH);
+
+    // El agente no conoce `acme/mipedido`: sin la copia del runner iría a Bitbucket y fallaría.
+    const agent = new Workspaces(tempDir('agent'), {}, {}, sources.root);
+    const { dir } = await agent.prepare(REPO, BRANCH);
+
+    assert.ok(existsSync(join(dir, 'src', 'mipedido', 'style.scss')));
   });
 });
 

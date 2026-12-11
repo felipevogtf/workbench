@@ -1,8 +1,19 @@
 import { existsSync } from 'node:fs';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { git } from './git';
-import { assertSafe, cloneName } from './workspace';
+import {
+  SUBMODULE_MIRRORS,
+  SUBMODULE_URLS,
+  assertSafe,
+  cloneName,
+} from './workspace';
+
+/** Las direcciones de submódulos que el runner baja con sus llaves: SSH de Bitbucket o GitHub, como los repos. */
+const SUBMODULE_URL =
+  /^git@(bitbucket\.org|github\.com):([\w.-]+\/[\w.-]+?)(\.git)?$/;
+/** Submódulos dentro de submódulos: hasta aquí se sigue. */
+const MAX_SUBMODULE_DEPTH = 3;
 
 const NO_REF = '0'.repeat(40);
 
@@ -36,15 +47,75 @@ export class Sources {
     const dir = this.dir(repo.fullName);
     if (existsSync(join(dir, '.git'))) {
       await git(['fetch', '--no-tags', '--prune', 'origin'], { cwd: dir });
-      return;
+    } else {
+      await mkdir(this.root, { recursive: true });
+      await git(
+        ['clone', '--no-tags', '--no-checkout', url ?? repo.sshUrl, dir],
+        {
+          timeoutMs: 30 * 60_000,
+        },
+      );
     }
-    await mkdir(this.root, { recursive: true });
-    await git(
-      ['clone', '--no-tags', '--no-checkout', url ?? repo.sshUrl, dir],
-      {
-        timeoutMs: 30 * 60_000,
-      },
-    );
+    await this.mirrorSubmodules(dir, [
+      'refs/remotes/origin/HEAD',
+      `refs/remotes/origin/${branch}`,
+    ]);
+  }
+
+  /**
+   * Los submódulos también los baja el runner (el agente no tiene llaves): una copia de cada uno en `.submodules/`, y en
+   * `urls.json` qué dirección reemplaza cada copia. Solo se leen los que trae el remoto, nunca los que agregue el agente en su
+   * rama: si no, el agente podría hacer que el runner baje cualquier repo al que llegan sus llaves.
+   */
+  private async mirrorSubmodules(dir: string, refs: string[]): Promise<void> {
+    const base = join(this.root, SUBMODULE_MIRRORS);
+    const urls = await readUrls(base);
+    const before = JSON.stringify(urls);
+    const seen = new Set<string>();
+    let pending = (await submoduleUrls(dir, refs)).map((url) => ({
+      url,
+      depth: 1,
+    }));
+    while (pending.length > 0) {
+      const next: typeof pending = [];
+      for (const { url, depth } of pending) {
+        const match = SUBMODULE_URL.exec(url);
+        if (!match || seen.has(url)) continue;
+        seen.add(url);
+        const fullName = match[2];
+        const mirror = join(base, cloneName(fullName));
+        if (existsSync(join(mirror, 'HEAD'))) {
+          await git(['fetch', '--prune', 'origin'], { cwd: mirror });
+        } else {
+          await mkdir(base, { recursive: true });
+          await git(
+            [
+              'clone',
+              '--mirror',
+              '--',
+              this.overrides[fullName] ?? url,
+              mirror,
+            ],
+            { timeoutMs: 30 * 60_000 },
+          ).catch((error: Error) => {
+            throw new Error(
+              `No se pudo bajar el submódulo ${url}: ${error.message}`,
+            );
+          });
+        }
+        urls[url] = mirror;
+        if (depth < MAX_SUBMODULE_DEPTH) {
+          for (const inner of await submoduleUrls(mirror, ['HEAD']))
+            next.push({ url: inner, depth: depth + 1 });
+        }
+      }
+      pending = next;
+    }
+    if (JSON.stringify(urls) !== before) {
+      const file = join(base, SUBMODULE_URLS);
+      await writeFile(`${file}.tmp`, JSON.stringify(urls, null, 2));
+      await rename(`${file}.tmp`, file);
+    }
   }
 
   /**
@@ -128,4 +199,33 @@ export class Sources {
     }).catch(() => '');
     return out.trim() || null;
   }
+}
+
+/** Las direcciones de los submódulos que declara el `.gitmodules` de esas ramas (las que no existan se saltan). */
+async function submoduleUrls(dir: string, refs: string[]): Promise<string[]> {
+  const urls = new Set<string>();
+  for (const ref of refs) {
+    const out = await git(
+      [
+        'config',
+        '--blob',
+        `${ref}:.gitmodules`,
+        '--get-regexp',
+        '^submodule\\..*\\.url$',
+      ],
+      { cwd: dir },
+    ).catch(() => '');
+    for (const line of out.split('\n')) {
+      const url = line.trim().split(/\s+/)[1];
+      if (url) urls.add(url);
+    }
+  }
+  return [...urls];
+}
+
+async function readUrls(base: string): Promise<Record<string, string>> {
+  return readFile(join(base, SUBMODULE_URLS), 'utf8').then(
+    (text) => JSON.parse(text) as Record<string, string>,
+    () => ({}),
+  );
 }

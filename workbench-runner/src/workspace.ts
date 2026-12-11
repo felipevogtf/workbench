@@ -1,11 +1,16 @@
 import { existsSync } from 'node:fs';
-import { copyFile, mkdir, readdir, rm, stat } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, readdir, rm, stat } from 'node:fs/promises';
 import { dirname, isAbsolute, join, resolve, sep } from 'node:path';
 import { git } from './git';
 
 const SSH_URL = /^git@(bitbucket\.org|github\.com):[\w.-]+\/[\w.-]+\.git$/;
 const FULL_NAME = /^\w[\w.-]*\/\w[\w.-]*$/;
 const BRANCH = /^[\w][\w./-]*$/;
+
+/** Donde el runner guarda la copia de los submódulos, dentro de la carpeta de sus clones (no choca: los clones llevan `__`). */
+export const SUBMODULE_MIRRORS = '.submodules';
+/** Dirección del submódulo → su copia en el runner. */
+export const SUBMODULE_URLS = 'urls.json';
 
 /** Los worktrees sin tocar por más de esto se borran al arrancar. */
 const WORKTREE_MAX_AGE_MS = 7 * 24 * 60 * 60_000;
@@ -151,7 +156,16 @@ export class Workspaces {
    */
   private async setUp(fullName: string, dir: string): Promise<void> {
     if (existsSync(join(dir, '.gitmodules'))) {
-      await git(['submodule', 'update', '--init', '--recursive'], { cwd: dir });
+      await git(
+        [
+          ...(await this.submoduleRedirects()),
+          'submodule',
+          'update',
+          '--init',
+          '--recursive',
+        ],
+        { cwd: dir },
+      );
     }
     for (const file of this.copyFiles[fullName] ?? []) {
       const from = this.insideDir(dir, file.from);
@@ -161,6 +175,28 @@ export class Workspaces {
       await mkdir(dirname(to), { recursive: true });
       await copyFile(from, to);
     }
+  }
+
+  /**
+   * Cuando los clones salen del runner, los submódulos también: cada dirección se reemplaza por la copia que bajó el runner
+   * (`url.<copia>.insteadOf`, que git aplica también a los submódulos de los submódulos). Git solo deja clonar un submódulo
+   * desde una carpeta si se permite el protocolo `file`.
+   */
+  private async submoduleRedirects(): Promise<string[]> {
+    if (!this.source) return [];
+    const file = join(this.source, SUBMODULE_MIRRORS, SUBMODULE_URLS);
+    const urls = await readFile(file, 'utf8').then(
+      (text) => JSON.parse(text) as Record<string, string>,
+      () => ({}) as Record<string, string>,
+    );
+    return [
+      '-c',
+      'protocol.file.allow=always',
+      ...Object.entries(urls).flatMap(([url, mirror]) => [
+        '-c',
+        `url.${mirror}.insteadOf=${url}`,
+      ]),
+    ];
   }
 
   /** Si la rama de la ejecución ya tiene su carpeta de trabajo en este equipo. */

@@ -98,6 +98,37 @@ export function createRemoteWithSubmodule(): string {
   return bare;
 }
 
+/**
+ * Como `createRemoteWithSubmodule`, pero el `.gitmodules` dice `git@bitbucket.org:acme/mipedido.git`, como en un repo de
+ * verdad: el submódulo solo se puede bajar con `remoteOverrides` (`acme/mipedido` → `subBare`).
+ */
+export function createRemoteWithPrivateSubmodule(): {
+  bare: string;
+  subBare: string;
+} {
+  const bare = createRemoteWithSubmodule();
+  const work = tempDir('private-sub');
+  run(work, 'clone', bare, '.');
+  const subBare = run(
+    work,
+    'config',
+    '-f',
+    '.gitmodules',
+    'submodule.src/mipedido.url',
+  ).trim();
+  run(
+    work,
+    'config',
+    '-f',
+    '.gitmodules',
+    'submodule.src/mipedido.url',
+    'git@bitbucket.org:acme/mipedido.git',
+  );
+  run(work, 'commit', '-am', 'el submódulo apunta a Bitbucket');
+  run(work, 'push', 'origin', 'main');
+  return { bare, subBare };
+}
+
 export function remoteBranches(bare: string): string[] {
   return run(bare, 'branch', '--format=%(refname:short)')
     .split('\n')
