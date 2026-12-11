@@ -117,8 +117,24 @@ function codeLines(
         ]
       : []),
     `OJO: es la rama principal. No incluye el trabajo de esta ejecución, que vive en la rama ${branches} en el PC del usuario hasta que se publica: lo que se hizo lo sabes por los resúmenes de los tickets.`,
+    ...changesLines(readable),
     'Lee el código solo cuando la pregunta lo necesite (¿es factible?, ¿dónde vive algo?, ¿qué habría que tocar?). Para el estado de la ejecución usa el contexto de arriba.',
     '',
+  ];
+}
+
+/** Los archivos que la ejecución ya subió a su rama, para que Lucy no tenga que adivinarlos. */
+function changesLines(repos: readonly ReadableRepo[]): string[] {
+  const changed = repos.filter((repo) => repo.changes);
+  if (changed.length === 0) return [];
+  return [
+    'Lo que la ejecución ya subió a su rama, frente a la rama base (lo hecho después de la última subida no aparece). Desde aquí no puedes ver el contenido de esos cambios, ni con `git diff`: usa esta lista y los resúmenes de los tickets.',
+    ...changed.flatMap((repo) => [
+      `${repo.folder}:`,
+      '```',
+      repo.changes as string,
+      '```',
+    ]),
   ];
 }
 

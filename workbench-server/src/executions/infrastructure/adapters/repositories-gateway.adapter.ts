@@ -1,9 +1,13 @@
+import { join } from 'node:path';
 import { Injectable, Logger } from '@nestjs/common';
+import { runGit } from '@core/git/run-git';
 import { TaskReposService } from '@planner/application/task-repos.service';
 import {
   ReadableRepo,
   RepositoriesGatewayPort,
 } from '@executions/domain/ports/gateways.port';
+
+const MAX_CHANGES_CHARS = 6_000;
 
 /** Único punto de la ejecución que lee la caché de repos del planificador. */
 @Injectable()
@@ -33,6 +37,36 @@ export class RepositoriesGatewayAdapter implements RepositoriesGatewayPort {
       this.logger.warn(
         `Could not read the repositories of the task: ${error instanceof Error ? error.message : String(error)}`,
       );
+      return null;
+    }
+  }
+
+  async changesOf(
+    path: string,
+    folder: string,
+    branch: string,
+    baseBranch: string | null,
+  ): Promise<string | null> {
+    // El worktree de la caché comparte las ramas del mirror, que trae todas las del remoto. Sin base, la rama principal es
+    // la que tiene puesta el worktree.
+    const base = baseBranch ? `refs/remotes/origin/${baseBranch}` : 'HEAD';
+    try {
+      const stat = await runGit(
+        [
+          'diff',
+          '--stat=160',
+          '--find-renames',
+          `${base}...refs/remotes/origin/${branch}`,
+          '--',
+        ],
+        { cwd: join(path, folder), timeoutMs: 30_000 },
+      );
+      const text = stat.trim();
+      if (!text) return null;
+      return text.length > MAX_CHANGES_CHARS
+        ? `${text.slice(0, MAX_CHANGES_CHARS)}\n…`
+        : text;
+    } catch {
       return null;
     }
   }

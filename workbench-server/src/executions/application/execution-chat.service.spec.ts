@@ -437,6 +437,19 @@ describe('ExecutionChatService', () => {
       expect(prompt).toContain('workbench/vista-1234abcd'); // dónde está el trabajo de la ejecución
     });
 
+    it('shows the files the execution already pushed, since Lucy cannot run the diff herself', async () => {
+      repositories.result = cloned();
+      repositories.changes = {
+        'workbench/vista-1234abcd':
+          ' src/Truck.php | 12 +++++---\n 1 file changed, 8 insertions(+), 4 deletions(-)',
+      };
+
+      await ask('¿Qué archivos cambiaron?');
+
+      expect(agents.chats[0]).toContain('src/Truck.php | 12');
+      expect(agents.chats[0]).toContain('ni con `git diff`');
+    });
+
     it('works in an empty folder, without a code section, when there is no way to read the code', async () => {
       repositories.result = null;
 

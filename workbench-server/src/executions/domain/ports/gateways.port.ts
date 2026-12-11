@@ -137,6 +137,8 @@ export interface ReadableRepo {
   used: boolean;
   /** Motivo cuando no se pudo leer. */
   note: string | null;
+  /** Los archivos que cambió la ejecución en su rama ya subida (`git diff --stat`); ausente si todavía no subió nada. */
+  changes?: string | null;
 }
 
 export interface RepositoriesGatewayPort {
@@ -149,6 +151,16 @@ export interface RepositoriesGatewayPort {
     /** Los repos a leer cuando no son los de las etiquetas de la tarea (los de una ejecución que sumó alguno). */
     repoUrls?: readonly string[],
   ): Promise<{ path: string; repos: ReadableRepo[] } | null>;
+  /**
+   * Qué archivos cambia la rama de la ejecución frente a su base, si ya se subió (`null` si no, o si no se pudo ver). Nunca
+   * lanza.
+   */
+  changesOf(
+    path: string,
+    folder: string,
+    branch: string,
+    baseBranch: string | null,
+  ): Promise<string | null>;
 }
 export const REPOSITORIES_GATEWAY_PORT = Symbol(
   'EXECUTIONS_REPOSITORIES_GATEWAY_PORT',

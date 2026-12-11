@@ -226,6 +226,12 @@ export class FakeRepositories implements RepositoriesGatewayPort {
     this.askedUrls.push(repoUrls);
     return Promise.resolve(this.result);
   }
+
+  /** Lo que devuelve `changesOf`, por rama. */
+  changes: Record<string, string> = {};
+  changesOf(_path: string, _folder: string, branch: string) {
+    return Promise.resolve(this.changes[branch] ?? null);
+  }
 }
 
 export class FakePullRequests implements PullRequestsGatewayPort {

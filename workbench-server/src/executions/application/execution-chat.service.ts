@@ -161,7 +161,28 @@ export class ExecutionChatService {
         execution.issueId,
         execution.targets().map((target) => target.repo.url),
       );
-      const prompt = buildExecutionChatPrompt({ ...input, repos: code?.repos });
+      // Lo que la ejecución ya subió: aquí está la rama principal, y Lucy no puede pedir el diff por su cuenta.
+      const repos =
+        code &&
+        (await Promise.all(
+          code.repos.map(async (repo) => {
+            const target = execution
+              .targets()
+              .find((each) => each.repo.url === repo.url);
+            if (!repo.used || !target) return repo;
+            const changes = await this.repositories.changesOf(
+              code.path,
+              repo.folder,
+              target.branch,
+              target.baseBranch,
+            );
+            return { ...repo, changes };
+          }),
+        ));
+      const prompt = buildExecutionChatPrompt({
+        ...input,
+        repos: repos ?? undefined,
+      });
       // Con algún repo leíble, Lucy trabaja en la carpeta de la caché; si no, en una vacía.
       const workdir = code?.repos.some((repo) => repo.used)
         ? code.path
