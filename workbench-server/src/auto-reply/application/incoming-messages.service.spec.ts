@@ -1,13 +1,24 @@
-import { SlackApiClient } from '@core/slack/slack-api.client';
 import { AutoReplySettings } from '@auto-reply/domain/auto-reply-settings';
 import { AutoReplySettingsRepositoryPort } from '@auto-reply/domain/ports/auto-reply-settings-repository.port';
+import {
+  DirectMessage,
+  DirectMessagesPort,
+} from '@auto-reply/domain/ports/direct-messages.port';
 import { IncomingMessagesService } from './incoming-messages.service';
 
-const ME = 'UME';
 const OSCAR = 'UOSCAR';
 
+function dm(
+  ts: string,
+  from: DirectMessage['from'],
+  text: string,
+  system = false,
+): DirectMessage {
+  return { ts, from, text, system };
+}
+
 function build(options: {
-  history: unknown[];
+  history: DirectMessage[];
   enabled?: boolean;
   lastSeenTs?: string | null;
 }) {
@@ -20,18 +31,13 @@ function build(options: {
     settings.markSeen(OSCAR, options.lastSeenTs ?? '100.000000');
   }
 
-  const calls: [string, Record<string, string>][] = [];
-  const slack = {
+  const conversations = {
     isEnabled: () => options.enabled ?? true,
-    call: jest.fn((method: string, params: Record<string, string>) => {
-      calls.push([method, params]);
-      if (method === 'auth.test') return Promise.resolve({ user_id: ME });
-      if (method === 'conversations.open') {
-        return Promise.resolve({ channel: { id: 'D1' } });
-      }
-      return Promise.resolve({ messages: options.history });
-    }),
-  } as unknown as SlackApiClient;
+    channelOf: jest.fn(() => Promise.resolve('D1')),
+    since: jest.fn(() => Promise.resolve(options.history)),
+    latest: jest.fn(() => Promise.resolve(options.history)),
+    send: jest.fn(() => Promise.resolve()),
+  } satisfies DirectMessagesPort;
   const repository: AutoReplySettingsRepositoryPort = {
     get: () => Promise.resolve(settings),
     save: (next) => {
@@ -39,31 +45,28 @@ function build(options: {
       return Promise.resolve(next);
     },
   };
-  const service = new IncomingMessagesService(slack, repository);
-  return { service, calls, settings: () => settings };
+  const service = new IncomingMessagesService(conversations, repository);
+  return { service, conversations, settings: () => settings };
 }
 
 describe('IncomingMessagesService', () => {
   it('returns what the contact wrote since the last look, oldest first', async () => {
-    const { service, calls } = build({
+    const { service, conversations } = build({
       history: [
-        { ts: '103.000000', user: OSCAR, text: 'oe' },
-        { ts: '102.000000', user: OSCAR, text: 'felipin' },
-        { ts: '90.000000', user: OSCAR, text: 'muy viejo' },
+        dm('102.000000', 'contact', 'felipin'),
+        dm('103.000000', 'contact', 'oe'),
       ],
     });
 
     const found = await service.check();
 
     expect(found.map((message) => message.text)).toEqual(['felipin', 'oe']);
-    expect(
-      calls.find(([method]) => method === 'conversations.history')?.[1],
-    ).toMatchObject({ channel: 'D1', oldest: '100.000000' });
+    expect(conversations.since).toHaveBeenCalledWith(OSCAR, '100.000000');
   });
 
   it('remembers the newest message so it is not returned twice', async () => {
     const { service, settings } = build({
-      history: [{ ts: '102.000000', user: OSCAR, text: 'hola' }],
+      history: [dm('102.000000', 'contact', 'hola')],
     });
 
     await service.check();
@@ -74,9 +77,9 @@ describe('IncomingMessagesService', () => {
   it('marks as answered what the user already replied to', async () => {
     const { service } = build({
       history: [
-        { ts: '101.000000', user: OSCAR, text: 'revisa esto' },
-        { ts: '102.000000', user: ME, text: 'ya voy' },
-        { ts: '103.000000', user: OSCAR, text: 'gracias' },
+        dm('101.000000', 'contact', 'revisa esto'),
+        dm('102.000000', 'me', 'ya voy'),
+        dm('103.000000', 'contact', 'gracias'),
       ],
     });
 
@@ -91,8 +94,8 @@ describe('IncomingMessagesService', () => {
   it('ignores system messages and empty ones', async () => {
     const { service } = build({
       history: [
-        { ts: '101.000000', user: OSCAR, subtype: 'channel_join', text: 'x' },
-        { ts: '102.000000', user: OSCAR, text: '   ' },
+        dm('101.000000', 'contact', 'x', true),
+        dm('102.000000', 'contact', '   '),
       ],
     });
 
@@ -100,22 +103,22 @@ describe('IncomingMessagesService', () => {
   });
 
   it('only marks "from now" the first time, without reading old messages', async () => {
-    const { service, calls, settings } = build({
-      history: [{ ts: '5.000000', user: OSCAR, text: 'de hace tiempo' }],
+    const { service, conversations, settings } = build({
+      history: [dm('5.000000', 'contact', 'de hace tiempo')],
       lastSeenTs: null,
     });
 
     expect(await service.check()).toEqual([]);
 
-    expect(calls).toEqual([]);
+    expect(conversations.since).not.toHaveBeenCalled();
     expect(Number(settings().contacts[0].lastSeenTs)).toBeGreaterThan(1e9);
   });
 
   it('keeps the latest findings in the inbox, newest first', async () => {
     const { service } = build({
       history: [
-        { ts: '101.000000', user: OSCAR, text: 'uno' },
-        { ts: '102.000000', user: OSCAR, text: 'dos' },
+        dm('101.000000', 'contact', 'uno'),
+        dm('102.000000', 'contact', 'dos'),
       ],
     });
 
@@ -134,12 +137,27 @@ describe('IncomingMessagesService', () => {
   });
 
   it('shares one pass when asked twice at the same time', async () => {
-    const { service, calls } = build({ history: [] });
+    const { service, conversations } = build({ history: [] });
 
     await Promise.all([service.check(), service.check()]);
 
-    expect(
-      calls.filter(([method]) => method === 'conversations.open'),
-    ).toHaveLength(1);
+    expect(conversations.since).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives the conversation as context, without system messages nor empty ones', async () => {
+    const { service, conversations } = build({
+      history: [
+        dm('101.000000', 'me', 'ya esta'),
+        dm('102.000000', 'contact', 'x', true),
+        dm('103.000000', 'contact', ' '),
+        dm('104.000000', 'contact', 'oe'),
+      ],
+    });
+
+    expect(await service.conversationWith(OSCAR, 15)).toEqual([
+      { ts: '101.000000', fromMe: true, text: 'ya esta' },
+      { ts: '104.000000', fromMe: false, text: 'oe' },
+    ]);
+    expect(conversations.latest).toHaveBeenCalledWith(OSCAR, 15);
   });
 });

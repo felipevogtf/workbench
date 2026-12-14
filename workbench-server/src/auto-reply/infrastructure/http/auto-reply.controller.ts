@@ -7,7 +7,6 @@ import {
   Post,
   Put,
 } from '@nestjs/common';
-import { SlackApiClient } from '@core/slack/slack-api.client';
 import { AutoReplyService } from '@auto-reply/application/auto-reply.service';
 import {
   IncomingMessage,
@@ -35,7 +34,6 @@ export class AutoReplyController {
     private readonly incoming: IncomingMessagesService,
     private readonly replies: RepliesService,
     private readonly scheduler: AutoReplyScheduler,
-    private readonly slack: SlackApiClient,
   ) {}
 
   @Get()
@@ -90,7 +88,7 @@ export class AutoReplyController {
       intervalSeconds: settings.intervalSeconds,
       mode: settings.mode,
       contacts: settings.contacts.map((contact) => ({ ...contact })),
-      slackConfigured: this.slack.isEnabled(),
+      slackConfigured: this.incoming.isEnabled(),
       minIntervalSeconds: MIN_INTERVAL_SECONDS,
       maxIntervalSeconds: MAX_INTERVAL_SECONDS,
     };

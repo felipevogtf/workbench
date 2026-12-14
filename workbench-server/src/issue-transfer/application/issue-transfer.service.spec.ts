@@ -17,11 +17,7 @@ function setup(source: unknown, target: unknown) {
   };
   const timeEntries = { moveEntries: jest.fn().mockResolvedValue(3) };
   const boards = { reassignIssue: jest.fn().mockResolvedValue(undefined) };
-  const service = new IssueTransferService(
-    tasks as never,
-    timeEntries as never,
-    boards as never,
-  );
+  const service = new IssueTransferService(tasks as never, timeEntries, boards);
   return { service, tasks, timeEntries, boards };
 }
 

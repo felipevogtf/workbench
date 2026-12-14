@@ -1,8 +1,13 @@
+import { Inject, Injectable } from '@nestjs/common';
 import { DomainError } from '@core/domain/domain.error';
-import { BoardIssueService } from '@kanban/application/board-issue.service';
-import { Injectable } from '@nestjs/common';
-import { TasksFacade } from '@tasks/application/tasks-facade.service';
-import { TimeEntriesService } from '@time-tracking/application/time-entries.service';
+import {
+  BOARDS_GATEWAY_PORT,
+  TASKS_GATEWAY_PORT,
+  TIME_ENTRIES_GATEWAY_PORT,
+  type BoardsGatewayPort,
+  type TasksGatewayPort,
+  type TimeEntriesGatewayPort,
+} from '@issue-transfer/domain/ports/gateways.port';
 
 /**
  * Traspasa una tarea local a una tarea de Plane: las horas registradas, el estado y el lugar en el
@@ -12,9 +17,12 @@ import { TimeEntriesService } from '@time-tracking/application/time-entries.serv
 @Injectable()
 export class IssueTransferService {
   constructor(
-    private readonly tasks: TasksFacade,
-    private readonly timeEntries: TimeEntriesService,
-    private readonly boards: BoardIssueService,
+    @Inject(TASKS_GATEWAY_PORT)
+    private readonly tasks: TasksGatewayPort,
+    @Inject(TIME_ENTRIES_GATEWAY_PORT)
+    private readonly timeEntries: TimeEntriesGatewayPort,
+    @Inject(BOARDS_GATEWAY_PORT)
+    private readonly boards: BoardsGatewayPort,
   ) {}
 
   /** Devuelve cuántos registros de horas se movieron. */

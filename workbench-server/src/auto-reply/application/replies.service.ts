@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { DomainError } from '@core/domain/domain.error';
-import { extractJson } from '@executions/domain/json-output';
+import { extractJson } from '@core/text/extract-json';
 import { AUTO_REPLY_SETTINGS_REPOSITORY_PORT } from '@auto-reply/domain/ports/auto-reply-settings-repository.port';
 import type { AutoReplySettingsRepositoryPort } from '@auto-reply/domain/ports/auto-reply-settings-repository.port';
 import { REPLY_DRAFT_REPOSITORY_PORT } from '@auto-reply/domain/ports/reply-draft-repository.port';

@@ -1,11 +1,11 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { DomainError } from '@core/domain/domain.error';
-import { SlackApiClient } from '@core/slack/slack-api.client';
 import { AutoReplySettings } from '@auto-reply/domain/auto-reply-settings';
 import { AUTO_REPLY_SETTINGS_REPOSITORY_PORT } from '@auto-reply/domain/ports/auto-reply-settings-repository.port';
 import type { AutoReplySettingsRepositoryPort } from '@auto-reply/domain/ports/auto-reply-settings-repository.port';
+import { DIRECT_MESSAGES_PORT } from '@auto-reply/domain/ports/direct-messages.port';
+import type { DirectMessagesPort } from '@auto-reply/domain/ports/direct-messages.port';
 
-const HISTORY_PAGE = '100';
 const KEPT_IN_INBOX = 50;
 
 /** Un mensaje que un contacto le escribió al usuario y que aún no se ha atendido. */
@@ -20,13 +20,6 @@ export interface IncomingMessage {
   seenAt: string;
 }
 
-interface SlackMessage {
-  ts: string;
-  user?: string;
-  text?: string;
-  subtype?: string;
-}
-
 /**
  * Mira las conversaciones directas de los contactos del modo «no molestar» y devuelve lo que escribieron desde la última
  * vez. Solo lee: no responde nada.
@@ -34,19 +27,18 @@ interface SlackMessage {
 @Injectable()
 export class IncomingMessagesService {
   private readonly logger = new Logger(IncomingMessagesService.name);
-  private selfId: string | null = null;
-  private readonly channels = new Map<string, string>();
   private recent: IncomingMessage[] = [];
   private running: Promise<IncomingMessage[]> | null = null;
 
   constructor(
-    private readonly slack: SlackApiClient,
+    @Inject(DIRECT_MESSAGES_PORT)
+    private readonly conversations: DirectMessagesPort,
     @Inject(AUTO_REPLY_SETTINGS_REPOSITORY_PORT)
     private readonly settings: AutoReplySettingsRepositoryPort,
   ) {}
 
   isEnabled(): boolean {
-    return this.slack.isEnabled();
+    return this.conversations.isEnabled();
   }
 
   /** Lo último que se encontró, del más nuevo al más viejo. */
@@ -63,7 +55,7 @@ export class IncomingMessagesService {
   }
 
   private async pass(): Promise<IncomingMessage[]> {
-    if (!this.slack.isEnabled()) {
+    if (!this.isEnabled()) {
       throw DomainError.conflict(
         'Slack is not configured (SLACK_XOXC_TOKEN and SLACK_XOXD_COOKIE)',
       );
@@ -110,37 +102,28 @@ export class IncomingMessagesService {
     }
     const since = contact.lastSeenTs;
 
-    const channel = await this.channelOf(userId);
-    const out = await this.slack.call('conversations.history', {
-      channel,
-      oldest: since,
-      limit: HISTORY_PAGE,
-    });
-    const messages = [...((out.messages as SlackMessage[] | undefined) ?? [])]
-      .filter((message) => Number(message.ts) > Number(since))
-      .sort((a, b) => Number(a.ts) - Number(b.ts));
+    const messages = await this.conversations.since(userId, since);
     if (messages.length === 0) return [];
 
     settings.markSeen(userId, messages[messages.length - 1].ts);
 
-    const me = await this.myId();
     const lastOfMine = Math.max(
       0,
       ...messages
-        .filter((message) => message.user === me)
+        .filter((message) => message.from === 'me')
         .map((message) => Number(message.ts)),
     );
     const seenAt = new Date().toISOString();
     return messages
       .filter(
         (message) =>
-          message.user === userId && !message.subtype && message.text?.trim(),
+          message.from === 'contact' && !message.system && message.text.trim(),
       )
       .map((message) => ({
         contactId: userId,
         contactName: contact.name,
         ts: message.ts,
-        text: message.text!,
+        text: message.text,
         repliedByMe: lastOfMine > Number(message.ts),
         seenAt,
       }));
@@ -151,48 +134,21 @@ export class IncomingMessagesService {
     userId: string,
     limit: number,
   ): Promise<{ ts: string; fromMe: boolean; text: string }[]> {
-    const channel = await this.channelOf(userId);
-    const me = await this.myId();
-    const out = await this.slack.call('conversations.history', {
-      channel,
-      limit: String(limit),
-    });
-    return [...((out.messages as SlackMessage[] | undefined) ?? [])]
-      .filter((message) => !message.subtype && message.text?.trim())
-      .sort((a, b) => Number(a.ts) - Number(b.ts))
+    return (await this.conversations.latest(userId, limit))
+      .filter((message) => !message.system && message.text.trim())
       .map((message) => ({
         ts: message.ts,
-        fromMe: message.user === me,
-        text: message.text!,
+        fromMe: message.from === 'me',
+        text: message.text,
       }));
   }
 
   /** Manda un mensaje directo al contacto con la sesión del usuario: sale a su nombre. */
-  async say(userId: string, text: string): Promise<void> {
-    await this.slack.call('chat.postMessage', {
-      channel: await this.channelOf(userId),
-      text,
-      unfurl_links: 'false',
-    });
+  say(userId: string, text: string): Promise<void> {
+    return this.conversations.send(userId, text);
   }
 
   channelFor(userId: string): Promise<string> {
-    return this.channelOf(userId);
-  }
-
-  private async channelOf(userId: string): Promise<string> {
-    const known = this.channels.get(userId);
-    if (known) return known;
-    const opened = await this.slack.call('conversations.open', {
-      users: userId,
-    });
-    const id = (opened.channel as { id: string }).id;
-    this.channels.set(userId, id);
-    return id;
-  }
-
-  private async myId(): Promise<string> {
-    this.selfId ??= (await this.slack.call('auth.test', {})).user_id as string;
-    return this.selfId;
+    return this.conversations.channelOf(userId);
   }
 }

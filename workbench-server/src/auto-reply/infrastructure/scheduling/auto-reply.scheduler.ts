@@ -1,15 +1,13 @@
 import {
-  Inject,
   Injectable,
   Logger,
   OnApplicationBootstrap,
   OnApplicationShutdown,
 } from '@nestjs/common';
+import { AutoReplyService } from '@auto-reply/application/auto-reply.service';
 import { IncomingMessagesService } from '@auto-reply/application/incoming-messages.service';
 import { RepliesService } from '@auto-reply/application/replies.service';
 import { DEFAULT_INTERVAL_SECONDS } from '@auto-reply/domain/auto-reply-settings';
-import { AUTO_REPLY_SETTINGS_REPOSITORY_PORT } from '@auto-reply/domain/ports/auto-reply-settings-repository.port';
-import type { AutoReplySettingsRepositoryPort } from '@auto-reply/domain/ports/auto-reply-settings-repository.port';
 
 const FIRST_LOOK_MS = 5_000;
 const AFTER_CHANGE_MS = 1_000;
@@ -30,8 +28,7 @@ export class AutoReplyScheduler
   constructor(
     private readonly incoming: IncomingMessagesService,
     private readonly replies: RepliesService,
-    @Inject(AUTO_REPLY_SETTINGS_REPOSITORY_PORT)
-    private readonly settings: AutoReplySettingsRepositoryPort,
+    private readonly autoReply: AutoReplyService,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -59,7 +56,7 @@ export class AutoReplyScheduler
     this.running = true;
     let nextMs = DEFAULT_INTERVAL_SECONDS * 1000;
     try {
-      const settings = await this.settings.get();
+      const settings = await this.autoReply.get();
       nextMs = settings.intervalSeconds * 1000;
       if (
         settings.enabled &&

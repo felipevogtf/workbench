@@ -7,9 +7,11 @@ import { AutoReplyService } from './application/auto-reply.service';
 import { IncomingMessagesService } from './application/incoming-messages.service';
 import { RepliesService } from './application/replies.service';
 import { AUTO_REPLY_SETTINGS_REPOSITORY_PORT } from './domain/ports/auto-reply-settings-repository.port';
+import { DIRECT_MESSAGES_PORT } from './domain/ports/direct-messages.port';
 import { REPLY_DRAFT_REPOSITORY_PORT } from './domain/ports/reply-draft-repository.port';
 import { REPLY_WRITER_PORT } from './domain/ports/reply-writer.port';
 import { AgentReplyWriterAdapter } from './infrastructure/adapters/agent-reply-writer.adapter';
+import { SlackDirectMessagesAdapter } from './infrastructure/adapters/slack-direct-messages.adapter';
 import { AutoReplyController } from './infrastructure/http/auto-reply.controller';
 import { AutoReplySettingsOrmEntity } from './infrastructure/persistence/auto-reply-settings.orm-entity';
 import { ReplyDraftOrmEntity } from './infrastructure/persistence/reply-draft.orm-entity';
@@ -30,6 +32,7 @@ import { AutoReplyScheduler } from './infrastructure/scheduling/auto-reply.sched
     IncomingMessagesService,
     RepliesService,
     AutoReplyScheduler,
+    { provide: DIRECT_MESSAGES_PORT, useClass: SlackDirectMessagesAdapter },
     { provide: REPLY_WRITER_PORT, useClass: AgentReplyWriterAdapter },
     {
       provide: REPLY_DRAFT_REPOSITORY_PORT,
