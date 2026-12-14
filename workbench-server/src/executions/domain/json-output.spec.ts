@@ -4,6 +4,7 @@ import {
   parseDecision,
   parseDoubts,
   parseFinalReview,
+  parseObjection,
   parseQuestion,
 } from './json-output';
 
@@ -155,6 +156,23 @@ describe('parseQuestion', () => {
     expect(parseQuestion('pregunta: ¿Sí?')).toBe('¿Sí?');
     expect(parseQuestion('Terminé: agregué el banner.')).toBeNull();
     expect(parseQuestion('PREGUNTA:   ')).toBeNull();
+  });
+});
+
+describe('parseObjection', () => {
+  it('takes what follows NO CORRESPONDE:, even when it goes on in the next lines, without the doubts', () => {
+    expect(
+      parseObjection(
+        'Corregí el resto.\nNO CORRESPONDE: el 404 ya se maneja.\nVer api.ts:40.\nDUDAS: no lo probé.',
+      ),
+    ).toBe('el 404 ya se maneja.\nVer api.ts:40.');
+  });
+
+  it('is case-insensitive, and null when the developer rejected nothing', () => {
+    expect(parseObjection('no corresponde: ya está')).toBe('ya está');
+    expect(parseObjection('Ese cambio no corresponde al ticket.')).toBeNull();
+    expect(parseObjection('NO CORRESPONDE:   ')).toBeNull();
+    expect(parseObjection('NO CORRESPONDE:\nDUDAS: algo')).toBeNull();
   });
 });
 

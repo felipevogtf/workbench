@@ -41,6 +41,15 @@ export interface TicketNote {
   text: string;
 }
 
+/** Correcciones que el desarrollador no aplicó porque, según él, la observación del revisor está equivocada. */
+export interface TicketObjection {
+  at: string;
+  from: string;
+  /** Lo que el revisor había pedido. */
+  issues: string[];
+  reason: string;
+}
+
 /** Algo que un agente dejó dudoso sin detenerse (un supuesto, algo sin probar). */
 export interface TicketDoubt {
   id: string;
@@ -180,6 +189,8 @@ export interface ExecutionTicket {
   rounds: number;
   /** Lo que el revisor pidió corregir en su última revisión. */
   feedback: string[] | null;
+  /** Lo que el desarrollador no quiso corregir y por qué; ausente o `null` si no hay desacuerdo. */
+  objection?: TicketObjection | null;
   summary: string | null;
   reviewNote: string | null;
   /** La pregunta que espera respuesta; `null` si no hay. */

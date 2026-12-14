@@ -98,8 +98,125 @@ describe('the comments in the code', () => {
     });
 
     expect(review).toContain('Mira los comentarios que agrega el diff');
-    expect(review).toContain('pide quitarlos');
-    expect(review).toContain('restaurar los comentarios');
+    expect(review).toContain('sugiere quitarlos');
+    expect(review).toContain('pide restaurarlos');
+  });
+
+  it('does not block the approval for superfluous comments, only for what the diff deleted', () => {
+    const review = buildReviewPrompt({
+      ticket: ticket(),
+      repoName: 'org/repo',
+      from: 'abc',
+      developerSummary: null,
+    });
+
+    expect(review).toContain('(van en `suggestions`: no bloquean)');
+    expect(review).not.toContain('(van en `issues`)');
+    expect(review).toContain(
+      'haber borrado código, comentarios o líneas comentadas que ya estaban',
+    );
+  });
+});
+
+describe('what the developer remembers', () => {
+  const prompt = (
+    own: Partial<ExecutionTicket>,
+    otherTickets: ExecutionTicket[] = [],
+  ) =>
+    buildDevelopPrompt({
+      ticket: { ...ticket(), ...own },
+      index: 1,
+      total: 2,
+      plan: 'plan',
+      repoName: 'org/repo',
+      otherTickets,
+    });
+
+  it('tells who corrects what was already done and where to see it', () => {
+    const text = prompt({
+      startSha: 'aaa',
+      headSha: 'bbb',
+      summary: 'Agregué el ícono',
+      feedback: ['Falta el alt'],
+    });
+
+    expect(text).toContain('# Lo que ya hiciste en este ticket');
+    expect(text).toContain('Agregué el ícono');
+    expect(text).toContain('git diff aaa HEAD');
+    expect(text).toContain('NO CORRESPONDE:');
+  });
+
+  it('does not point at an empty diff when the ticket was reopened', () => {
+    const text = prompt({ startSha: 'bbb', headSha: 'bbb', summary: 'Listo' });
+
+    expect(text).toContain('# Lo que ya hiciste en este ticket');
+    expect(text).not.toContain('git diff bbb HEAD');
+  });
+
+  it('says nothing the first time, even when a failed attempt left its explanation', () => {
+    const text = prompt({ summary: 'No pude instalar nada' });
+
+    expect(text).not.toContain('# Lo que ya hiciste');
+    expect(text).not.toContain('NO CORRESPONDE');
+  });
+
+  it('tells what the finished tickets left, clipped, and skips the others', () => {
+    const text = prompt({}, [
+      {
+        ...ticket(),
+        title: 'API',
+        repo: 'org/api',
+        status: 'done',
+        summary: `GET /orders\n${'x'.repeat(2000)}`,
+      },
+      { ...ticket(), title: 'Pendiente', summary: 'Nada aún' },
+    ]);
+
+    expect(text).toContain('# Tickets ya terminados de esta tarea');
+    expect(text).toContain('- API (org/api): GET /orders xxx');
+    expect(text).not.toContain('x'.repeat(700));
+    expect(text).not.toContain('Nada aún');
+  });
+});
+
+describe('a correction the developer rejects', () => {
+  const objection = {
+    at: '2026-12-14T00:00:00Z',
+    from: 'Maine',
+    issues: ['Maneja el error 404'],
+    reason: 'Ya se maneja en api.ts:40',
+  };
+
+  it('gives the reviewer both sides to decide on the code', () => {
+    const review = (own: Partial<ExecutionTicket>) =>
+      buildReviewPrompt({
+        ticket: { ...ticket(), ...own },
+        repoName: 'org/repo',
+        from: 'abc',
+        developerSummary: null,
+      });
+
+    expect(review({ objection })).toContain('- Maneja el error 404');
+    expect(review({ objection })).toContain('Ya se maneja en api.ts:40');
+    expect(review({})).not.toContain('no aplicó');
+  });
+
+  it('shows the disagreement in the pull request when the reviewer insisted', () => {
+    const description = buildPullRequestDescription({
+      taskName: 'Tarea',
+      tickets: [
+        {
+          ...ticket(),
+          status: 'done',
+          feedback: ['Maneja el error 404'],
+          objection,
+        },
+      ],
+    });
+
+    expect(description).toContain(
+      'El desarrollador no estuvo de acuerdo: Ya se maneja en api.ts:40',
+    );
   });
 });
 

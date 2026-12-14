@@ -6,6 +6,8 @@ export const MAX_TICKETS = 5;
 export const MAX_REVIEW_ROUNDS = 2;
 
 const MAX_PLAN_CHARS = 30_000;
+/** Cuánto del resumen de un ticket ya hecho ve quien desarrolla otro. */
+const MAX_DONE_SUMMARY_CHARS = 600;
 
 function clip(value: string, max: number): string {
   return value.length > max ? `${value.slice(0, max)}\n[... recortado]` : value;
@@ -179,12 +181,49 @@ export function buildTicketsPrompt(data: {
     .join('\n');
 }
 
+/**
+ * Cada trabajo es una sesión nueva: quien corrige (o retoma un ticket reabierto) no recuerda lo que hizo. Se le cuenta con su
+ * resumen y, si hay algo que ver, con el diff del ticket.
+ */
+function previousWorkBlock(ticket: ExecutionTicket): string[] {
+  if (!ticket.headSha) return [];
+  const { startSha, headSha } = ticket;
+  return [
+    '',
+    '# Lo que ya hiciste en este ticket',
+    ...(ticket.summary ? [ticket.summary] : []),
+    startSha && startSha !== headSha
+      ? `Tu trabajo es \`git diff ${startSha} HEAD\`: léelo antes de cambiar nada.`
+      : 'Tu trabajo ya está en la rama: búscalo con `git log` antes de cambiar nada.',
+    'Tu resumen final reemplaza a este: que cuente el ticket completo, no solo lo que cambies ahora.',
+  ];
+}
+
+/** Lo que dejaron los tickets ya terminados, para no repetirlo ni contradecirlo. */
+function doneTicketsBlock(tickets: readonly ExecutionTicket[]): string[] {
+  const done = tickets.filter(
+    (ticket) => ticket.status === 'done' && ticket.summary,
+  );
+  if (done.length === 0) return [];
+  return [
+    '',
+    '# Tickets ya terminados de esta tarea',
+    'Su código ya está en la rama (o en la de su repositorio). Aprovéchalo y no lo rehagas:',
+    ...done.map(
+      (ticket) =>
+        `- ${ticket.title}${ticket.repo ? ` (${ticket.repo})` : ''}: ${clip(ticket.summary ?? '', MAX_DONE_SUMMARY_CHARS).replace(/\s+/g, ' ')}`,
+    ),
+  ];
+}
+
 export function buildDevelopPrompt(data: {
   ticket: ExecutionTicket;
   index: number;
   total: number;
   plan: string;
   repoName: string;
+  /** Los demás tickets de la ejecución: de los terminados se cuenta qué dejaron. */
+  otherTickets?: readonly ExecutionTicket[];
   /** Los demás repositorios de la tarea, solo para leer. */
   otherRepos?: readonly string[];
   /** Las recetas del repositorio y de los que dependen, si las hay. */
@@ -197,6 +236,9 @@ export function buildDevelopPrompt(data: {
         '# Correcciones pedidas por el revisor',
         'Ya desarrollaste este ticket y el revisor pidió cambios. Corrige SOLO esto:',
         ...ticket.feedback.map((issue) => `- ${issue}`),
+        'Comprueba cada una en el código antes de aplicarla: el revisor también se equivoca. Si una está equivocada, no la apliques ni hagas un cambio',
+        'para contentarlo: corrige las demás y agrega al final una línea `NO CORRESPONDE: <qué observación y por qué, con el archivo y la línea que lo',
+        'demuestran>`. El revisor lo leerá. No la uses para algo que no pudiste hacer o que prefieres distinto: eso va en el resumen.',
       ]
     : [];
 
@@ -204,11 +246,13 @@ export function buildDevelopPrompt(data: {
     `Estás desarrollando el ticket ${data.index} de ${data.total} en el repositorio ${data.repoName} (tu directorio de trabajo).`,
     '',
     ticketBlock(ticket),
+    ...previousWorkBlock(ticket),
     ...feedback,
     ...decisionsBlock(ticket),
     ...notesBlock(ticket),
     ...recipeBlock(data.recipe),
     ...otherReposBlock(data.otherRepos ?? []),
+    ...doneTicketsBlock(data.otherTickets ?? []),
     '',
     '# Plan completo (solo de contexto: desarrolla únicamente este ticket)',
     clip(data.plan, MAX_PLAN_CHARS),
@@ -247,6 +291,21 @@ export function buildDevelopPrompt(data: {
   ].join('\n');
 }
 
+/** Lo que el desarrollador no quiso corregir, para que el revisor lo decida mirando el código. */
+function objectionBlock(ticket: ExecutionTicket): string[] {
+  const { objection } = ticket;
+  if (!objection) return [];
+  return [
+    '',
+    '# Correcciones que el desarrollador no aplicó',
+    'En la revisión anterior se pidió:',
+    ...objection.issues.map((issue) => `- ${issue}`),
+    `El desarrollador responde que no corresponde: ${objection.reason}`,
+    'Compruébalo en el código, sin dar la razón a ninguno por adelantado. Si el desarrollador tiene razón, no repitas esa observación. Si no la tiene,',
+    'vuelve a ponerla en `issues` con el archivo y la línea que lo demuestran. Lo que se pidió y él no discute, comprueba que esté corregido.',
+  ];
+}
+
 export function buildReviewPrompt(data: {
   ticket: ExecutionTicket;
   repoName: string;
@@ -268,6 +327,7 @@ export function buildReviewPrompt(data: {
     data.developerSummary
       ? `\n# Resumen del desarrollador\n${data.developerSummary}`
       : '',
+    ...objectionBlock(data.ticket),
     '',
     '# Cómo revisar',
     `- Los cambios del ticket son los de \`git diff ${data.from} HEAD\`. Léelos y lee el código alrededor para entenderlos.`,
@@ -280,12 +340,12 @@ export function buildReviewPrompt(data: {
     '- Si tu prompt trae «Entorno de pruebas», el proyecto está levantado para ti: ejecuta tú las verificaciones (`nginx -t`, `curl`, tests,',
     '  `php-fpm -tt`…) en vez de fiarte de lo que cuenta el desarrollador. Lo que no puedas comprobar, dilo en `doubts`.',
     '- Busca errores reales: lógica incorrecta, casos borde, errores sin manejar, cambios fuera del alcance del ticket.',
-    '- Mira los comentarios que agrega el diff: si narran lo que el código ya dice, cuentan el cambio o la historia del ticket, o dan mucho contexto, pide quitarlos',
-    '  (van en `issues`); los que explican un porqué que no se ve en el código están bien. Pide también restaurar los comentarios o líneas comentadas que el diff',
-    '  borró sin que el ticket lo pidiera.',
+    '- Mira los comentarios que agrega el diff: si narran lo que el código ya dice, cuentan el cambio o la historia del ticket, o dan mucho contexto, sugiere quitarlos',
+    '  (van en `suggestions`: no bloquean); los que explican un porqué que no se ve en el código están bien.',
     '- Qué bloquea (`issues`, y `approved` en false): un criterio de aceptación sin cumplir, algo incorrecto o falso (código, un comando o un dato',
-    '  del texto), algo que rompe el build o las pruebas, o un riesgo de seguridad. Todo lo demás va en `suggestions` y NO impide aprobar: mejoras,',
-    '  redacción, detalles menores, preferencias, o cosas que no pudiste comprobar.',
+    '  del texto), algo que rompe el build o las pruebas, un riesgo de seguridad, o haber borrado código, comentarios o líneas comentadas que ya estaban',
+    '  y no son del ticket (pide restaurarlos). Todo lo demás va en `suggestions` y NO impide aprobar: mejoras, redacción, comentarios que sobran,',
+    '  detalles menores, preferencias, o cosas que no pudiste comprobar.',
     '- No pidas cambios de estilo o preferencias personales. Aprueba si el ticket está cumplido, aunque lo harías distinto.',
     '- Pide solo correcciones que el desarrollador pueda hacer editando archivos o corriendo comandos en su carpeta.',
     '  No pidas comprobaciones manuales (navegador, DevTools, dispositivos): si importan, menciónalas en `summary`.',
@@ -515,6 +575,11 @@ function pendingBlock(tickets: readonly ExecutionTicket[]): string[] {
       ...(ticket.feedback ?? []).map(
         (issue) => `  - ${issue.replace(/\n+/g, ' ')}`,
       ),
+      ...(ticket.objection
+        ? [
+            `  - El desarrollador no estuvo de acuerdo: ${ticket.objection.reason.replace(/\n+/g, ' ')}`,
+          ]
+        : []),
     ]),
   ];
 }

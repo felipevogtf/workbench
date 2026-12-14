@@ -1,6 +1,6 @@
 # Mejoras de los agentes, agentes nube y modo auto
 
-Propuesta conversada el 2026-12-14. **Solo planificación: no hay nada construido todavía.**
+Propuesta conversada el 2026-12-14. **Construida la fase 1; el resto es solo plan.**
 Decisiones tomadas el mismo día: ver el final.
 
 **Objetivo final:** que el workbench se mejore a sí mismo. Unos agentes encuentran problemas e ideas, tú eliges cuáles valen, y en los días que no
@@ -269,6 +269,17 @@ Cada una se puede usar sola. No se pasa a la siguiente sin cerrar la anterior.
 | **7. Automejora** | 14 | Una mejora propuesta por el sistema llega a producción, con tu merge |
 
 La fase 3 va antes del modo auto a propósito: sin verificación ni revisión final, el modo auto solo produciría PRs malas más rápido.
+
+## Estado
+
+**Fase 1, construida el 2026-12-14.**
+
+- Los comentarios que sobran son sugerencias. Bloquea haber borrado código, comentarios o líneas comentadas ajenas al ticket.
+- Quien corrige, o retoma un ticket reabierto, recibe su resumen y el diff de su trabajo. Todo desarrollador recibe además lo que dejaron los tickets ya terminados.
+- `NO CORRESPONDE: <motivo>` se guarda en `ticket.objection`, también cuando corrigió el resto. El revisor recibe las dos versiones. Si la acepta, se borra; si insiste, el
+  ticket pasa con el desacuerdo a la vista en el panel, en las dudas y en la PR.
+- Sin correcciones pedidas, no hacer cambios sigue siendo un fallo.
+- Probado con Claude real en un repositorio desechable, con una observación falsa. Falta verlo en una ejecución completa.
 
 ## Decisiones tomadas (2026-12-14)
 

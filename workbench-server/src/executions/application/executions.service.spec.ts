@@ -2014,6 +2014,93 @@ describe('ExecutionsService', () => {
       expect(jobs.items.at(-1)!.ticketId).not.toBe(current.tickets[0].id);
     });
 
+    describe('when the developer thinks the reviewer is wrong', () => {
+      const refused = (before: string, after: string) => ({
+        output: 'NO CORRESPONDE: el 404 ya se maneja en api.ts:40',
+        headBefore: before,
+        headAfter: after,
+      });
+      const first = async (id: string) =>
+        (await service.get(id)).execution.tickets[0];
+
+      it('goes back to the reviewer with the reason instead of failing, and keeps the summary of the work', async () => {
+        const execution = await reachFirstReview();
+        await answer({ output: REJECTED });
+        await answer(refused('bbb', 'bbb'));
+
+        const review = jobs.items.at(-1)!;
+        expect(review).toMatchObject({ kind: 'review', status: 'pending' });
+        expect(review.payload.prompt).toContain('Maneja el error 404');
+        expect(review.payload.prompt).toContain('ya se maneja en api.ts:40');
+        expect(review.payload.reviewFrom).toBe('aaa');
+        expect((await service.get(execution.id)).execution.status).toBe(
+          'running',
+        );
+        expect(await first(execution.id)).toMatchObject({
+          status: 'reviewing',
+          feedback: null,
+          summary: 'Hecho',
+          headSha: 'bbb',
+        });
+      });
+
+      it('forgets the disagreement when the reviewer accepts it', async () => {
+        const execution = await reachFirstReview();
+        await answer({ output: REJECTED });
+        await answer(refused('bbb', 'bbb'));
+        await answer({ output: APPROVED });
+
+        const ticket = await first(execution.id);
+        expect(ticket).toMatchObject({ status: 'done', feedback: null });
+        expect(ticket.objection).toBeNull();
+      });
+
+      it('lets the ticket through with the disagreement in sight when the reviewer insists', async () => {
+        const execution = await reachFirstReview();
+        await answer({ output: REJECTED });
+        await answer(refused('bbb', 'bbb'));
+        await answer({ output: REJECTED });
+
+        const ticket = await first(execution.id);
+        expect(ticket.status).toBe('done');
+        expect(ticket.feedback).toEqual(['Maneja el error 404']);
+        expect(ticket.objection?.reason).toContain('api.ts:40');
+        expect(ticket.doubts?.at(-1)?.text).toContain(
+          'El desarrollador no estuvo de acuerdo: el 404 ya se maneja',
+        );
+      });
+
+      it('also passes it on when he corrected the rest', async () => {
+        await reachFirstReview();
+        await answer({ output: REJECTED });
+        await answer(refused('bbb', 'ccc'));
+
+        expect(jobs.items.at(-1)!.payload.prompt).toContain(
+          'ya se maneja en api.ts:40',
+        );
+      });
+
+      it('is not a way out of a ticket nobody has reviewed yet', async () => {
+        const execution = await service.start('issue-1');
+        await answer({ output: TICKETS_OUTPUT });
+        await service.begin(execution.id);
+        await answer(refused('aaa', 'aaa'));
+
+        const current = (await service.get(execution.id)).execution;
+        expect(current.status).toBe('failed');
+        expect(current.error).toContain('made no changes');
+      });
+    });
+
+    it('tells the next developer what the finished tickets left', async () => {
+      await reachFirstReview();
+      await answer({ output: APPROVED });
+
+      const next = jobs.items.at(-1)!;
+      expect(next.kind).toBe('develop');
+      expect(next.payload.prompt).toContain('- API de órdenes: Hecho');
+    });
+
     it('keeps the reviewer suggestions apart: they do not block and they stay in the note', async () => {
       const execution = await reachFirstReview();
       await answer({

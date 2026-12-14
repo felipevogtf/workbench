@@ -21,6 +21,7 @@ import {
 import {
   parseDecision,
   parseDoubts,
+  parseObjection,
   parseFinalReview,
   parseQuestion,
   parseReview,
@@ -446,6 +447,7 @@ export class ExecutionsService {
     ticket.status = 'developing';
     ticket.rounds = 0;
     ticket.feedback = null;
+    ticket.objection = null;
     ticket.reviewNote = null;
     // La revisión compara contra el estado en que se reabrió: ve la corrección y no todo el ticket de nuevo.
     ticket.startSha = ticket.headSha;
@@ -682,6 +684,38 @@ export class ExecutionsService {
     ].slice(-MAX_DOUBTS);
   }
 
+  /** Guarda el desacuerdo del desarrollador con las correcciones que se le pidieron, y dice si lo hubo. Solo vale al corregir. */
+  private async objects(
+    ticket: ExecutionTicket,
+    job: Job,
+    output: string,
+  ): Promise<boolean> {
+    const reason = ticket.feedback?.length ? parseObjection(output) : null;
+    const agent =
+      reason && job.payload.agent
+        ? await this.agents.getById(job.payload.agent.id)
+        : null;
+    ticket.objection = reason
+      ? {
+          at: new Date().toISOString(),
+          from: this.agentLabel(agent, job),
+          issues: ticket.feedback ?? [],
+          reason,
+        }
+      : null;
+    return reason !== null;
+  }
+
+  private async sendToReview(
+    execution: Execution,
+    ticket: ExecutionTicket,
+  ): Promise<void> {
+    ticket.feedback = null;
+    ticket.status = 'reviewing';
+    this.refreshStages(execution);
+    await this.enqueue(execution, 'review', ticket);
+  }
+
   /** Lo que el revisor dijo: su resumen y, aparte, las sugerencias que no bloquean. */
   private reviewNoteOf(verdict: {
     summary: string;
@@ -800,6 +834,11 @@ export class ExecutionsService {
             await this.ask(execution, ticket, job, asked);
             return;
           }
+          // No cambió nada porque las correcciones le parecen equivocadas: lo resuelve el revisor en su siguiente ronda.
+          if (await this.objects(ticket, job, output)) {
+            await this.sendToReview(execution, ticket);
+            return;
+          }
           // Casi siempre es porque no pudo hacer algo (un comando sin permiso, por ejemplo): su
           // explicación es lo que le sirve a quien lee el error.
           ticket.summary = output.slice(0, MAX_SUMMARY_CHARS) || null;
@@ -813,10 +852,8 @@ export class ExecutionsService {
         ticket.summary = output.slice(0, MAX_SUMMARY_CHARS) || null;
         const doubt = parseDoubts(output);
         if (doubt) await this.addDoubt(ticket, job, doubt);
-        ticket.feedback = null;
-        ticket.status = 'reviewing';
-        this.refreshStages(execution);
-        await this.enqueue(execution, 'review', ticket);
+        await this.objects(ticket, job, output);
+        await this.sendToReview(execution, ticket);
         return;
       }
 
@@ -847,6 +884,7 @@ export class ExecutionsService {
         if (verdict.approved) {
           ticket.status = 'done';
           ticket.feedback = null;
+          ticket.objection = null;
           await this.startNextTicket(execution);
           return;
         }
@@ -863,7 +901,10 @@ export class ExecutionsService {
           await this.addDoubt(
             ticket,
             job,
-            `Quedó pendiente tras ${ticket.rounds} revisiones: ${issues.join('; ')}`,
+            `Quedó pendiente tras ${ticket.rounds} revisiones: ${issues.join('; ')}` +
+              (ticket.objection
+                ? `. El desarrollador no estuvo de acuerdo: ${ticket.objection.reason}`
+                : ''),
           );
           await this.startNextTicket(execution);
           return;
@@ -1157,6 +1198,7 @@ export class ExecutionsService {
           total: execution.tickets.length,
           plan,
           repoName,
+          otherTickets: execution.tickets.filter((other) => other !== ticket),
           otherRepos,
           recipe,
         });

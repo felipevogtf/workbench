@@ -159,6 +159,19 @@ export function parseDoubts(output: string): string | null {
   return doubt || null;
 }
 
+/**
+ * El motivo con que un desarrollador rechaza una corrección que considera equivocada: una línea `NO CORRESPONDE: …` que
+ * puede seguir en las líneas siguientes, hasta sus `DUDAS:` si las hay. `null` si no rechazó ninguna.
+ */
+export function parseObjection(output: string): string | null {
+  const match = /^[ \t]*NO CORRESPONDE[ \t]*:[ \t]*([\s\S]+)$/im.exec(output);
+  const reason = match?.[1]
+    .split(/^[ \t]*DUDAS[ \t]*:/im)[0]
+    .trim()
+    .slice(0, MAX_QUESTION);
+  return reason || null;
+}
+
 /** Lo que Lucy decide ante una pregunta: contestarla ella (el plan lo dice) o escalarla al usuario. */
 export interface LucyDecision {
   kind: 'answer' | 'escalate';

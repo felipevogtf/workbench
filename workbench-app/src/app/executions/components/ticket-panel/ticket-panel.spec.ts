@@ -185,6 +185,27 @@ describe('TicketPanel', () => {
     expect(items[1].textContent).toContain('Falta el lockfile');
   });
 
+  it('shows what the developer refused to correct and why, and nothing when there is no disagreement', async () => {
+    const objection = {
+      at: '2026-12-14T10:00:00Z',
+      from: 'Maine',
+      issues: ['Maneja el error 404'],
+      reason: 'Ya se maneja en api.ts:40',
+    };
+    const fixture = await render({ card: { ...card, ticket: { ...card.ticket, objection } } });
+    const text = (fixture.nativeElement as HTMLElement).textContent;
+
+    expect(text).toContain('El desarrollador no estuvo de acuerdo');
+    expect(text).toContain('Maneja el error 404');
+    expect(text).toContain('Maine responde');
+    expect(text).toContain('Ya se maneja en api.ts:40');
+
+    const without = await render({ card });
+    expect((without.nativeElement as HTMLElement).textContent).not.toContain(
+      'no estuvo de acuerdo',
+    );
+  });
+
   it('says nothing has happened yet when there is no activity', async () => {
     const fixture = await render({ card });
     click(fixture.nativeElement, 'Actividad');

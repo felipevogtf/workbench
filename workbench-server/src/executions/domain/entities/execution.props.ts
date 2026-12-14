@@ -55,6 +55,17 @@ export interface TicketDoubt {
   text: string;
 }
 
+/** Correcciones que el desarrollador no aplicó porque, según él, la observación del revisor está equivocada. */
+export interface TicketObjection {
+  at: string;
+  /** Quién la dejó (el nombre con que se ve al agente). */
+  from: string;
+  /** Lo que el revisor había pedido. */
+  issues: string[];
+  /** Por qué no corresponde. */
+  reason: string;
+}
+
 /** Una instrucción para quien trabaje el ticket, del usuario o de Lucy: entra a su prompt la próxima vez. */
 export interface TicketNote {
   at: string;
@@ -82,6 +93,8 @@ export interface ExecutionTicket {
   rounds: number;
   /** Lo que el revisor pidió corregir en la última revisión; null si no hay nada pendiente. */
   feedback: string[] | null;
+  /** Lo que el desarrollador no quiso corregir y por qué; ausente o `null` si no hay desacuerdo. */
+  objection?: TicketObjection | null;
   /** Último commit de la rama antes de empezar el ticket. */
   startSha: string | null;
   /** Último commit tras desarrollarlo. */

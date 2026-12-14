@@ -236,6 +236,11 @@ function ticketLines(input: ExecutionChatPromptInput): string[] {
       ...(ticket.feedback?.length
         ? [`Correcciones pedidas por el revisor: ${ticket.feedback.join('; ')}`]
         : []),
+      ...(ticket.objection
+        ? [
+            `El desarrollador no aplicó correcciones del revisor (${oneLine(ticket.objection.issues.join('; '), MAX_NOTE)}) porque, según él: ${oneLine(ticket.objection.reason, MAX_NOTE)}`,
+          ]
+        : []),
       ...(ticket.summary
         ? [`Resumen del desarrollador: ${oneLine(ticket.summary, MAX_SUMMARY)}`]
         : []),
