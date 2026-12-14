@@ -11,7 +11,6 @@ import {
 } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { OrganizerStore } from '@organizer/data-access/organizer.store';
 import { errorMessage } from '@core/api/api-error';
 import { formatDay, formatHours } from '@shared/util/date';
 import { Alert } from '@shared/ui/alert/alert';
@@ -91,7 +90,6 @@ export class IssueDetailPage {
   private readonly labelsStore = inject(LabelsStore);
   private readonly confirm = inject(ConfirmDialog);
   private readonly router = inject(Router);
-  private readonly organizer = inject(OrganizerStore);
 
   /** Dónde vuelve el botón «volver» y cómo se llama ese lugar. */
   protected readonly back = computed(() => {
@@ -157,14 +155,13 @@ export class IssueDetailPage {
   /** Se está abriendo el organizador. */
   protected readonly planning = signal(false);
 
-  /** Abre el organizador con esta tarea (su sesión se crea la primera vez y después se reabre). */
+  /** Abre el organizador con esta tarea; su ruta busca la sesión (o la crea) y, si no puede, avisa y nos deja aquí. */
   protected async plan(): Promise<void> {
     const issue = this.issue();
     if (!issue || this.planning()) return;
     this.planning.set(true);
     try {
-      const id = await this.organizer.openForTask(issue.id);
-      if (id) await this.router.navigate(['/organizer', id]);
+      await this.router.navigate(['/organizer/task', issue.id]);
     } finally {
       this.planning.set(false);
     }

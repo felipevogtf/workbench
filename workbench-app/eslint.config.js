@@ -4,7 +4,54 @@ const tseslint = require('typescript-eslint');
 const angular = require('angular-eslint');
 
 const stateMessage =
-  'Respeta los límites entre módulos (ver docs/plans/pr-review-ui.md, sección 6, y tasks-kanban-ui.md, sección 5).';
+  'Respeta los límites entre módulos (ver workbench-app/CLAUDE.md y la lista MODULES de eslint.config.js).';
+
+/**
+ * Los módulos de negocio y a cuáles puede importar cada uno, siempre por su API pública (`@modulo/index`). Un módulo nuevo se
+ * agrega aquí: sin su línea no tiene límites. No se admiten ciclos (si A importa a B, B no importa a A).
+ */
+const MODULES = {
+  'ai-agents': [],
+  credentials: [],
+  projects: [],
+  // La tarea le llega por inputs.
+  executions: ['ai-agents'],
+  'pr-review': ['ai-agents'],
+  tasks: ['executions', 'projects'],
+  dashboard: ['tasks'],
+  kanban: ['tasks'],
+  organizer: ['ai-agents', 'executions', 'projects', 'tasks'],
+};
+
+/** Salir de la carpeta del módulo con `../` esquivaría los límites de abajo: entre módulos se usan los alias. */
+const relativeEscape = {
+  regex: `^(\\.\\./)+(core|shared|${Object.keys(MODULES).join('|')})/`,
+  message: 'Usa el alias del módulo (@core/…, @shared/…, @tasks/index), no una ruta relativa.',
+};
+
+const moduleBoundaries = Object.entries(MODULES).map(([name, allowed]) => ({
+  files: [`src/app/${name}/**/*.ts`],
+  ignores: ['**/*.spec.ts'],
+  rules: {
+    'no-restricted-imports': [
+      'error',
+      {
+        patterns: [
+          ...Object.keys(MODULES)
+            .filter((other) => other !== name)
+            .map((other) => ({
+              group: allowed.includes(other)
+                ? [`@${other}/*`, `!@${other}/index`]
+                : [`@${other}/*`],
+              message: stateMessage,
+            })),
+          { group: ['@core/layout/*'], message: stateMessage },
+          relativeEscape,
+        ],
+      },
+    ],
+  },
+}));
 
 module.exports = tseslint.config(
   {
@@ -47,155 +94,14 @@ module.exports = tseslint.config(
         {
           patterns: [
             {
-              group: [
-                '@core/*',
-                '@pr-review/*',
-                '@ai-agents/*',
-                '@tasks/*',
-                '@kanban/*',
-                '@dashboard/*',
-                '@credentials/*',
-                '@executions/*',
-              ],
+              group: ['@core/*', ...Object.keys(MODULES).map((name) => `@${name}/*`)],
               message: stateMessage,
             },
+            relativeEscape,
           ],
         },
       ],
     },
   },
-  // pr-review solo toca a ai-agents por su API pública (@ai-agents/index).
-  {
-    files: ['src/app/pr-review/**/*.ts'],
-    ignores: ['**/*.spec.ts'],
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          patterns: [
-            { group: ['@ai-agents/*', '!@ai-agents/index'], message: stateMessage },
-            { group: ['@tasks/*', '@kanban/*', '@credentials/*'], message: stateMessage },
-            { group: ['@core/layout/*'], message: stateMessage },
-          ],
-        },
-      ],
-    },
-  },
-  // ai-agents solo toca a pr-review por su API pública (@pr-review/index).
-  {
-    files: ['src/app/ai-agents/**/*.ts'],
-    ignores: ['**/*.spec.ts'],
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          patterns: [
-            { group: ['@pr-review/*', '!@pr-review/index'], message: stateMessage },
-            { group: ['@tasks/*', '@kanban/*', '@credentials/*'], message: stateMessage },
-            { group: ['@core/layout/*'], message: stateMessage },
-          ],
-        },
-      ],
-    },
-  },
-  // tasks no conoce a ningún otro módulo de negocio (el kanban depende de él, no al revés).
-  {
-    files: ['src/app/tasks/**/*.ts'],
-    ignores: ['**/*.spec.ts'],
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          patterns: [
-            { group: ['@kanban/*', '@pr-review/*', '@credentials/*'], message: stateMessage },
-            { group: ['@ai-agents/*', '!@ai-agents/index'], message: stateMessage },
-            { group: ['@executions/*', '!@executions/index'], message: stateMessage },
-            { group: ['@core/layout/*'], message: stateMessage },
-          ],
-        },
-      ],
-    },
-  },
-  // executions no conoce a ningún otro módulo de negocio: la tarea le llega por inputs.
-  {
-    files: ['src/app/executions/**/*.ts'],
-    ignores: ['**/*.spec.ts'],
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          patterns: [
-            {
-              group: [
-                '@tasks/*',
-                '@kanban/*',
-                '@pr-review/*',
-                '@credentials/*',
-                '@dashboard/*',
-              ],
-              message: stateMessage,
-            },
-            { group: ['@ai-agents/*', '!@ai-agents/index'], message: stateMessage },
-            { group: ['@core/layout/*'], message: stateMessage },
-          ],
-        },
-      ],
-    },
-  },
-  // dashboard solo toca a tasks por su API pública (@tasks/index); ningún otro módulo lo conoce.
-  {
-    files: ['src/app/dashboard/**/*.ts'],
-    ignores: ['**/*.spec.ts'],
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          patterns: [
-            { group: ['@tasks/*', '!@tasks/index'], message: stateMessage },
-            {
-              group: ['@pr-review/*', '@ai-agents/*', '@kanban/*', '@credentials/*'],
-              message: stateMessage,
-            },
-            { group: ['@core/layout/*'], message: stateMessage },
-          ],
-        },
-      ],
-    },
-  },
-  // kanban solo toca a tasks por su API pública (@tasks/index).
-  {
-    files: ['src/app/kanban/**/*.ts'],
-    ignores: ['**/*.spec.ts'],
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          patterns: [
-            { group: ['@tasks/*', '!@tasks/index'], message: stateMessage },
-            { group: ['@pr-review/*', '@ai-agents/*', '@credentials/*'], message: stateMessage },
-            { group: ['@core/layout/*'], message: stateMessage },
-          ],
-        },
-      ],
-    },
-  },
-  // credentials no conoce a ningún otro módulo de negocio y ninguno lo conoce a él.
-  {
-    files: ['src/app/credentials/**/*.ts'],
-    ignores: ['**/*.spec.ts'],
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          patterns: [
-            {
-              group: ['@tasks/*', '@kanban/*', '@pr-review/*', '@ai-agents/*', '@dashboard/*'],
-              message: stateMessage,
-            },
-            { group: ['@core/layout/*'], message: stateMessage },
-          ],
-        },
-      ],
-    },
-  },
+  ...moduleBoundaries,
 );

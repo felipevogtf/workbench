@@ -18,7 +18,7 @@ describe('ConversationsSidebar', () => {
     activeId: string | null = null,
     loading = false,
   ) {
-    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    TestBed.configureTestingModule({ providers: [provideRouter([{ path: '**', children: [] }])] });
     const fixture = TestBed.createComponent(ConversationsSidebar);
     fixture.componentRef.setInput('sessions', sessions);
     fixture.componentRef.setInput('activeId', activeId);

@@ -6,7 +6,7 @@ import { filter, map } from 'rxjs';
 import { Icon } from '@shared/ui/icon/icon';
 import { IconButton } from '@shared/ui/icon-button/icon-button';
 import { Sidebar } from '../sidebar/sidebar';
-import { Topbar } from '../topbar/topbar';
+import { Topbar } from '../../navigation/topbar';
 
 /** Estructura de la app: sidebar de módulos + contenido. Móvil: barra superior y drawer. */
 @Component({
