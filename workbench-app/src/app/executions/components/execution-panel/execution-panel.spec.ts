@@ -22,11 +22,11 @@ describe('ExecutionPanel', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
-        { provide: RunnerLauncher, useValue: { ensureOnline } },
         IssueExecutionsStore,
         { provide: ExecutionsApi, useValue: api },
       ],
     });
+    vi.spyOn(TestBed.inject(RunnerLauncher), 'ensureOnline').mockImplementation(ensureOnline);
   });
 
   afterEach(() => {

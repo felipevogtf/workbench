@@ -89,6 +89,11 @@ export class ExecutionStore {
     return this.act((id) => this.api.answer(id, ticketId, text));
   }
 
+  /** Contesta lo que Lucy preguntó antes de crear los tickets. */
+  async answerIntake(text: string): Promise<boolean> {
+    return this.act((id) => this.api.answerIntake(id, text));
+  }
+
   /** Deja una nota para quien trabaje el ticket la próxima vez. */
   async addNote(ticketId: string, text: string): Promise<boolean> {
     return this.act((id) => this.api.addNote(id, ticketId, text));

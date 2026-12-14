@@ -232,9 +232,18 @@ export interface Execution {
   error: string | null;
   /** La revisión final que pidió el usuario; ausente o `null` si nunca la pidió. */
   finalReview?: FinalReview | null;
+  /** Solo en una ejecución directa (sin plan); ausente o `null` en las que siguen un plan. */
+  intake?: ExecutionIntake | null;
   createdAt: string;
   updatedAt: string;
   finishedAt: string | null;
+}
+
+/** Ejecución directa (sin plan): lo que Lucy preguntó antes de crear los tickets. */
+export interface ExecutionIntake {
+  /** Lo que espera tu respuesta; `null` si no hay nada pendiente. */
+  question: { text: string; askedAt: string } | null;
+  answers: { question: string; text: string; at: string }[];
 }
 
 /** Una ejecución en el historial general: con el nombre de su tarea (`null` si ya no existe). */

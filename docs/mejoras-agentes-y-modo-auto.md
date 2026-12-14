@@ -1,6 +1,6 @@
 # Mejoras de los agentes, agentes nube y modo auto
 
-Propuesta conversada el 2026-12-14. **Construida la fase 1; el resto es solo plan.**
+Propuesta conversada el 2026-12-14. **Construidas las fases 1 y 2; el resto es solo plan.**
 Decisiones tomadas el mismo día: ver el final.
 
 **Objetivo final:** que el workbench se mejore a sí mismo. Unos agentes encuentran problemas e ideas, tú eliges cuáles valen, y en los días que no
@@ -279,7 +279,19 @@ La fase 3 va antes del modo auto a propósito: sin verificación ni revisión fi
 - `NO CORRESPONDE: <motivo>` se guarda en `ticket.objection`, también cuando corrigió el resto. El revisor recibe las dos versiones. Si la acepta, se borra; si insiste, el
   ticket pasa con el desacuerdo a la vista en el panel, en las dudas y en la PR.
 - Sin correcciones pedidas, no hacer cambios sigue siendo un fallo.
-- Probado con Claude real en un repositorio desechable, con una observación falsa. Falta verlo en una ejecución completa.
+- Probado con Claude real en un repositorio desechable, con una observación falsa. La ronda de corrección también se vio en una ejecución completa; un
+  desacuerdo, todavía no.
+
+**Fase 2, construida el 2026-12-14.**
+
+- «Directo a Lucy» está en la tarea, junto a «Planificar», salvo en grupos y tareas cerradas. `plans.kind` vale `direct`: esos encargos no salen en el historial
+  de planes ni sirven de base para replanificar.
+- La pregunta previa y las respuestas viven en `executions.intake`; la ejecución sigue en borrador mientras espera (`POST executions/:id/answer`). Lucy pregunta dos
+  veces como máximo, y solo si sin la respuesta el encargo quedaría sin cumplir.
+- Lo que Lucy supuso aparece como duda del ticket («Supuse esto: …»), antes de pulsar Ejecutar y también en la PR.
+- El runner no cambió.
+- Probado de punta a punta con el runner y Claude reales, en un repositorio desechable y con GitHub simulado: un error llegó de la tarea a la PR sin planificador, y una
+  tarea vaga generó una pregunta. Falta usarlo en un repositorio de verdad, probar una tarea con varios repositorios y la revisión final de un encargo.
 
 ## Decisiones tomadas (2026-12-14)
 

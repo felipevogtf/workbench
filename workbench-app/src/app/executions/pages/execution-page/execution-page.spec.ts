@@ -44,6 +44,7 @@ describe('ExecutionPage', () => {
     | 'assign'
     | 'chat'
     | 'answer'
+    | 'answerIntake'
     | 'reopenTicket'
     | 'addTickets'
     | 'requestFinalReview',
@@ -63,6 +64,7 @@ describe('ExecutionPage', () => {
       assign: vi.fn(() => of(execution('e1', 'draft'))),
       chat: vi.fn(() => of({ reply: 'Va bien' })),
       answer: vi.fn(() => of(execution('e1', 'running'))),
+      answerIntake: vi.fn(() => of(execution('e1', 'draft'))),
       reopenTicket: vi.fn(() => of(execution('e1', 'running'))),
       addTickets: vi.fn(() => of(execution('e1', 'running'))),
       requestFinalReview: vi.fn(() => of(execution('e1', 'completed'))),
@@ -620,6 +622,41 @@ describe('ExecutionPage', () => {
       const fixture = await render(detail('e1', 'running', { tickets: [ticket('a')] }));
 
       expect(fixture.nativeElement.querySelector('app-ticket-questions')).toBeNull();
+    });
+  });
+
+  describe('a direct execution, when Lucy asks before creating the tickets', () => {
+    const asking = (status: ExecutionDetail['status'] = 'draft') =>
+      detail('e1', status, {
+        tickets: [],
+        stages: [{ key: 'tickets', status: 'pending', startedAt: null, finishedAt: null }],
+        intake: {
+          question: { text: '¿Por correo o por Slack?', askedAt: '2026-12-14T00:00:00Z' },
+          answers: [],
+        },
+      });
+
+    it('shows the question, says what it waits for and sends the answer', async () => {
+      const element: HTMLElement = (await render(asking())).nativeElement;
+      const card = element.querySelector('app-question-card') as HTMLElement;
+
+      expect(card.textContent).toContain('Lucy necesita tu respuesta');
+      expect(card.textContent).toContain('¿Por correo o por Slack?');
+      expect(element.textContent).toContain('Lucy creará los tickets cuando contestes');
+
+      (card.querySelector('textarea') as HTMLTextAreaElement).value = 'Por Slack';
+      (card.querySelector('form') as HTMLFormElement).dispatchEvent(
+        new Event('submit', { cancelable: true }),
+      );
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(api.answerIntake).toHaveBeenCalledWith('e1', 'Por Slack');
+    });
+
+    it('does not ask for an answer once the execution is cancelled', async () => {
+      const element: HTMLElement = (await render(asking('cancelled'))).nativeElement;
+
+      expect(element.querySelector('app-question-card')).toBeNull();
     });
   });
 

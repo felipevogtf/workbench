@@ -208,6 +208,18 @@
           </ol>
         </section>
 
+        @if (intakeQuestion(); as question) {
+          <app-question-card
+            [text]="question.text"
+            [asker]="lucy()?.name ?? 'Lucy'"
+            [lucy]="lucy()"
+            [busy]="store.acting()"
+            (answer)="answerIntake($event)"
+          >
+            <p about>Antes de crear los tickets, necesita saber:</p>
+          </app-question-card>
+        }
+
         @if (questions().length > 0) {
           <app-ticket-questions
             [cards]="questions()"
@@ -220,7 +232,10 @@
         @if (cards().length === 0) {
           <p class="muted">
             @if (ticketsRunning(execution)) {
-              Lucy está leyendo el plan y el código para crear los tickets…
+              Lucy está leyendo {{ execution.intake ? 'la tarea' : 'el plan' }} y el código para
+              crear los tickets…
+            } @else if (intakeQuestion()) {
+              Lucy creará los tickets cuando contestes.
             } @else {
               No se llegaron a crear tickets.
             }

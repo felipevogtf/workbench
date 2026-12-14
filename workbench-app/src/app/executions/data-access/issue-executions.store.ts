@@ -3,7 +3,7 @@ import { firstValueFrom } from 'rxjs';
 import { errorMessage } from '@core/api/api-error';
 import { Toast } from '@shared/ui/toast/toast';
 import { Execution, isExecutionActive } from '../models/execution';
-import { ExecutionsApi } from './executions.api';
+import { ExecutionsApi, StartOptions } from './executions.api';
 
 export const EXECUTIONS_POLL_INTERVAL_MS = 3000;
 
@@ -48,8 +48,8 @@ export class IssueExecutionsStore {
     destroyRef?.onDestroy(() => this.stopPolling());
   }
 
-  /** Empieza a ejecutar la tarea. Devuelve la ejecución nueva, o `null` si el servidor la rechazó. */
-  async start(options: { openPullRequest?: boolean } = {}): Promise<Execution | null> {
+  /** Empieza a ejecutar la tarea (con `direct`, sin plan: Lucy parte de lo que dice la tarea). Devuelve la ejecución nueva, o `null` si el servidor la rechazó. */
+  async start(options: StartOptions = {}): Promise<Execution | null> {
     if (!this.issueId) return null;
     this.startingState.set(true);
     try {

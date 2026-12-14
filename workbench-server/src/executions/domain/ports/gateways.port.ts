@@ -30,6 +30,8 @@ export interface ReadyPlan {
 export interface PlansGatewayPort {
   /** El último plan listo de la tarea, o `null` si todavía no tiene. */
   getLatestReadyPlan(issueId: string): Promise<ReadyPlan | null>;
+  /** Guarda el encargo de una ejecución sin planificar, que hace de plan en el resto del flujo. */
+  createDirect(issueId: string, content: string): Promise<ReadyPlan>;
   /** Un plan por su id, o `null` si ya no existe. */
   getPlan(id: string): Promise<ReadyPlan | null>;
 }

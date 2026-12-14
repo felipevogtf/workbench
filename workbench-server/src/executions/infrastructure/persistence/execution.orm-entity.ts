@@ -8,6 +8,7 @@ import {
 } from 'typeorm';
 import type {
   ExecutionExtraRepo,
+  ExecutionIntake,
   ExecutionRepo,
   ExecutionTicket,
   FinalReview,
@@ -59,6 +60,10 @@ export class ExecutionOrmEntity {
 
   @Column({ type: 'jsonb', nullable: true })
   final_review!: FinalReview | null;
+
+  /** Lo que Lucy preguntó antes de crear los tickets; `null` si la ejecución sigue un plan. */
+  @Column({ type: 'jsonb', nullable: true })
+  intake!: ExecutionIntake | null;
 
   /** Los cambios a los tickets del borrador y los tickets eliminados. */
   @Column({ type: 'jsonb', nullable: true })

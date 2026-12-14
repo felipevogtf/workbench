@@ -3,6 +3,7 @@ import {
   ChangeAuthor,
   EditableTicketFields,
   ExecutionExtraRepo,
+  ExecutionIntake,
   ExecutionProps,
   ExecutionRepo,
   ExecutionStatus,
@@ -35,6 +36,8 @@ export class Execution {
     /** Los demás repositorios de la tarea, ya con su rama. */
     extraRepos?: { repo: ExecutionRepo; branch: string }[];
     openPullRequest?: boolean;
+    /** El usuario le pasó la tarea a Lucy sin planificarla. */
+    direct?: boolean;
   }): Execution {
     const now = new Date();
     return new Execution({
@@ -60,6 +63,7 @@ export class Execution {
       pullRequestUrl: null,
       openPullRequest: data.openPullRequest ?? true,
       error: null,
+      intake: data.direct ? { question: null, answers: [] } : null,
       createdAt: now,
       updatedAt: now,
       finishedAt: null,
@@ -123,6 +127,9 @@ export class Execution {
   }
   get finalReview(): FinalReview | null {
     return this.props.finalReview ?? null;
+  }
+  get intake(): ExecutionIntake | null {
+    return this.props.intake ?? null;
   }
   get createdAt(): Date {
     return this.props.createdAt;
@@ -473,6 +480,38 @@ export class Execution {
   /** Es un borrador: nada corre todavía y se pueden ajustar los tickets. */
   get isDraft(): boolean {
     return this.props.status === 'draft';
+  }
+
+  /** Lucy pregunta antes de crear los tickets: el borrador queda a la espera del usuario. */
+  askBeforeTickets(text: string): void {
+    if (!this.props.intake || !this.isDraft) {
+      throw DomainError.conflict(
+        'Only a draft without a plan can ask before creating the tickets',
+      );
+    }
+    this.props.intake = {
+      ...this.props.intake,
+      question: { text, askedAt: new Date().toISOString() },
+    };
+    this.setStage('tickets', 'pending');
+  }
+
+  /** El usuario contesta: Lucy vuelve a intentarlo con la respuesta. */
+  answerBeforeTickets(text: string): void {
+    const question = this.props.intake?.question;
+    if (!this.props.intake || !question || !this.isDraft) {
+      throw DomainError.conflict('The execution is not waiting for an answer');
+    }
+    const answer = text.trim();
+    if (!answer) throw new DomainError('The answer cannot be empty');
+    this.props.intake = {
+      question: null,
+      answers: [
+        ...this.props.intake.answers,
+        { question: question.text, text: answer, at: new Date().toISOString() },
+      ],
+    };
+    this.setStage('tickets', 'running');
   }
 
   /**

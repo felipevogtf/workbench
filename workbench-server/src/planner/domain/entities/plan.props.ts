@@ -3,6 +3,12 @@ import type { RelatedBranch } from '../related-branches';
 
 export type PlanStatus = 'pending' | 'generating' | 'ready' | 'failed';
 
+/**
+ * `planned`: lo escribió el planificador. `direct`: el encargo del usuario tal cual, guardado para ejecutar la tarea sin
+ * planificarla; no es un plan, así que no aparece en el historial ni sirve de base para replanificar.
+ */
+export type PlanKind = 'planned' | 'direct';
+
 /** Un repositorio que se intentó leer para el plan. */
 export interface PlanRepoInfo {
   url: string;
@@ -26,6 +32,7 @@ export interface PlanChatMessage {
 export interface PlanProps {
   id: string;
   issueId: string;
+  kind: PlanKind;
   status: PlanStatus;
   /** Markdown del plan, cuando está listo. */
   content: string | null;

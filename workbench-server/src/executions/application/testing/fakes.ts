@@ -153,6 +153,10 @@ export class FakePlans implements PlansGatewayPort {
   getLatestReadyPlan(): Promise<ReadyPlan | null> {
     return Promise.resolve(this.plan);
   }
+  createDirect(_issueId: string, content: string): Promise<ReadyPlan> {
+    this.plan = { id: 'direct-1', content };
+    return Promise.resolve(this.plan);
+  }
   getPlan(): Promise<ReadyPlan | null> {
     return Promise.resolve(this.plan);
   }

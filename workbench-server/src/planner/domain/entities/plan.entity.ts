@@ -1,6 +1,7 @@
 import { DomainError } from '@core/domain/domain.error';
 import {
   PlanChatMessage,
+  PlanKind,
   PlanProps,
   PlanRepoInfo,
   PlanStatus,
@@ -20,6 +21,7 @@ export class Plan {
     return new Plan({
       id: crypto.randomUUID(),
       issueId: data.issueId,
+      kind: 'planned',
       status: 'pending',
       content: null,
       requestedAgentId: data.agentId?.trim() || null,
@@ -35,6 +37,17 @@ export class Plan {
       createdAt: now,
       updatedAt: now,
     });
+  }
+
+  /** El encargo del usuario, listo para ejecutarse sin pasar por el planificador. */
+  static direct(data: { issueId: string; content: string }): Plan {
+    const content = data.content.trim();
+    if (!content) throw new DomainError('A direct request cannot be empty');
+    const plan = Plan.create({ issueId: data.issueId });
+    plan.props.kind = 'direct';
+    plan.props.status = 'ready';
+    plan.props.content = content;
+    return plan;
   }
 
   static reconstruct(props: PlanProps): Plan {
@@ -96,6 +109,9 @@ export class Plan {
   }
   get issueId(): string {
     return this.props.issueId;
+  }
+  get kind(): PlanKind {
+    return this.props.kind;
   }
   get status(): PlanStatus {
     return this.props.status;

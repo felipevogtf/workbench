@@ -1,12 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository } from 'typeorm';
+import { In, Not, Repository } from 'typeorm';
 import { Plan } from '@planner/domain/entities/plan.entity';
-import { PlanStatus } from '@planner/domain/entities/plan.props';
+import { PlanKind, PlanStatus } from '@planner/domain/entities/plan.props';
 import { PlanRepositoryPort } from '@planner/domain/ports/plan-repository.port';
 import { PlanOrmEntity } from '@planner/infrastructure/persistence/plan.orm-entity';
 
 const ACTIVE: PlanStatus[] = ['pending', 'generating'];
+const DIRECT: PlanKind = 'direct';
 
 @Injectable()
 export class TypeOrmPlanRepository implements PlanRepositoryPort {
@@ -22,7 +23,7 @@ export class TypeOrmPlanRepository implements PlanRepositoryPort {
 
   async findByIssueId(issueId: string): Promise<Plan[]> {
     const rows = await this.repository.find({
-      where: { issue_id: issueId },
+      where: { issue_id: issueId, kind: Not(DIRECT) },
       order: { created_at: 'DESC' },
     });
     return rows.map((row) => this.toDomain(row));
@@ -47,6 +48,7 @@ export class TypeOrmPlanRepository implements PlanRepositoryPort {
     const saved = await this.repository.save({
       id: plan.id,
       issue_id: plan.issueId,
+      kind: plan.kind,
       status: plan.status,
       content: plan.content,
       requested_agent_id: plan.requestedAgentId,
@@ -97,6 +99,7 @@ export class TypeOrmPlanRepository implements PlanRepositoryPort {
     return Plan.reconstruct({
       id: orm.id,
       issueId: orm.issue_id,
+      kind: orm.kind as PlanKind,
       status: orm.status as PlanStatus,
       content: orm.content,
       requestedAgentId: orm.requested_agent_id,

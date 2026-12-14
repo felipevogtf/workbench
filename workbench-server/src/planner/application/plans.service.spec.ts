@@ -43,9 +43,13 @@ function build(
   const store: Plan[] = [];
   const repo: PlanRepositoryPort = {
     findById: (id) => Promise.resolve(store.find((p) => p.id === id) ?? null),
-    // Como el repositorio real: del más nuevo al más antiguo.
+    // Como el repositorio real: del más nuevo al más antiguo, sin los encargos directos.
     findByIssueId: (issueId) =>
-      Promise.resolve(store.filter((p) => p.issueId === issueId).reverse()),
+      Promise.resolve(
+        store
+          .filter((p) => p.issueId === issueId && p.kind !== 'direct')
+          .reverse(),
+      ),
     findByStatus: (status: PlanStatus) =>
       Promise.resolve(store.filter((p) => p.status === status)),
     findActiveByIssueId: (issueId) =>

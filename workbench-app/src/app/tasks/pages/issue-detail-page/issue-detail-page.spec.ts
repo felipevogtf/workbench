@@ -111,6 +111,17 @@ describe('IssueDetailPage', () => {
     expect(root.textContent).toContain('Reabrir');
   });
 
+  it('offers to go straight to Lucy, next to planning, only with the task open', async () => {
+    const open = await render();
+    const actions = open.root.querySelector('app-page-header .header__actions');
+    expect(actions?.textContent).toContain('Planificar');
+    expect(actions?.textContent).toContain('Directo a Lucy');
+
+    TestBed.resetTestingModule();
+    const closed = await render({ ...issue, closedAt: '2026-10-05T12:00:00Z' });
+    expect(closed.root.textContent).not.toContain('Directo a Lucy');
+  });
+
   it('offers to transfer only local tasks', async () => {
     const local = await render();
     expect(local.root.textContent).toContain('Transferir');

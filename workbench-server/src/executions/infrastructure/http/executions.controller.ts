@@ -58,6 +58,7 @@ export class ExecutionsController {
       await this.executions.start(issueId, {
         branchType: dto.branchType,
         openPullRequest: dto.openPullRequest,
+        direct: dto.direct,
       }),
     );
   }
@@ -149,6 +150,16 @@ export class ExecutionsController {
     @Param('changeId') changeId: string,
   ): Promise<ExecutionResponseDto> {
     return this.toDto(await this.executions.undoChange(id, changeId));
+  }
+
+  /** El usuario contesta lo que Lucy preguntó antes de crear los tickets (ejecución directa). */
+  @Post('executions/:id/answer')
+  @HttpCode(202)
+  async answerIntake(
+    @Param('id') id: string,
+    @Body() dto: AnswerQuestionDto,
+  ): Promise<ExecutionResponseDto> {
+    return this.toDto(await this.executions.answerIntake(id, dto.text));
   }
 
   /** El usuario contesta la pregunta de un desarrollador (o acepta la recomendación de Lucy). */
@@ -244,6 +255,7 @@ export class ExecutionsController {
       openPullRequest: execution.opensPullRequest,
       error: execution.error,
       finalReview: execution.finalReview,
+      intake: execution.intake,
       changes: execution.changes
         .slice(-MAX_CHANGES_SHOWN)
         .map((change): TicketChangeView => ({

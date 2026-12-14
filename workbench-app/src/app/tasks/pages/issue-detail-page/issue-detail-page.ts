@@ -19,17 +19,15 @@ import { Button } from '@shared/ui/button/button';
 import { Card } from '@shared/ui/card/card';
 import { ConfirmDialog } from '@shared/ui/confirm-dialog/confirm-dialog';
 import { Icon } from '@shared/ui/icon/icon';
-import { IconButton } from '@shared/ui/icon-button/icon-button';
 import { MarkdownViewer } from '@shared/ui/markdown-viewer/markdown-viewer';
 import { PageHeader } from '@shared/ui/page-header/page-header';
 import { Select, SelectOption } from '@shared/ui/select/select';
 import { Skeleton } from '@shared/ui/skeleton/skeleton';
-import { Spinner } from '@shared/ui/spinner/spinner';
 import { Tag } from '@shared/ui/tag/tag';
 import { PriorityBadge } from '../../components/priority-badge/priority-badge';
 import { HoursPanel } from '../../components/hours-panel/hours-panel';
 import { PlanSummary } from '../../components/plan-summary/plan-summary';
-import { ExecutionPanel, IssueExecutionsStore } from '@executions/index';
+import { DirectRunButton, ExecutionPanel, IssueExecutionsStore } from '@executions/index';
 import { PlansStore } from '../../data-access/plans.store';
 import { IssueFormDialog } from '../../components/issue-form-dialog/issue-form-dialog';
 import { TransferIssueDialog } from '../../components/transfer-issue-dialog/transfer-issue-dialog';
@@ -49,7 +47,6 @@ import { Issue, issueCode, issuePlaneUrl } from '../../models/issue';
     PageHeader,
     Button,
     Icon,
-    IconButton,
     Alert,
     Badge,
     Card,
@@ -61,9 +58,9 @@ import { Issue, issueCode, issuePlaneUrl } from '../../models/issue';
     IssueFormDialog,
     TransferIssueDialog,
     PlanSummary,
+    DirectRunButton,
     ExecutionPanel,
     HoursPanel,
-    Spinner,
   ],
   providers: [TimeEntriesStore, PlansStore, IssueExecutionsStore],
   changeDetection: ChangeDetectionStrategy.OnPush,

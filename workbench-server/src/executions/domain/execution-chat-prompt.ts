@@ -1,6 +1,7 @@
 import { Execution } from './entities/execution.entity';
 import { ExecutionStatus, TicketStatus } from './entities/execution.props';
 import { Job } from './entities/job.entity';
+import { referenceTitle } from './prompts';
 import type { ReadableRepo } from './ports/gateways.port';
 
 /** Un mensaje del chat de la ejecución (la conversación viaja completa en cada pregunta). */
@@ -178,6 +179,11 @@ function stateLines(input: ExecutionChatPromptInput): string[] {
       execution.stages
         .map((stage) => `${stage.key} (${stage.status})`)
         .join(' → '),
+    ...(execution.isDraft && execution.intake?.question
+      ? [
+          `Antes de crear los tickets le preguntaste al usuario: ${oneLine(execution.intake.question.text, 1_500)}. Los creas cuando conteste en el recuadro de la pregunta, en esta misma pantalla: lo que diga en este chat te ayuda a aclararla, pero no cuenta como respuesta.`,
+        ]
+      : []),
   ];
 }
 
@@ -399,7 +405,7 @@ export function buildExecutionChatPrompt(
     ...(input.onRunner
       ? runnerCodeLines(input.execution)
       : codeLines(input.repos ?? [], input.execution)),
-    '# Plan aprobado',
+    referenceTitle(input.execution.intake !== null),
     plan?.trim() ? clip(plan, MAX_PLAN) : '(el plan ya no existe)',
     '',
     '# Conversación',

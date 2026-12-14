@@ -16,6 +16,9 @@
           <app-icon name="sparkles" size="1em" /> Planificar
         </button>
       }
+      @if (!issue.isGroup && !issue.closedAt) {
+        <app-direct-run-button actions />
+      }
       <button actions app-button variant="secondary" type="button" (click)="editOpen.set(true)">
         <app-icon name="edit" size="1em" /> Editar
       </button>

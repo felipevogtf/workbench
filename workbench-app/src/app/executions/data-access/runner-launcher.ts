@@ -1,5 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
+import { Toast } from '@shared/ui/toast/toast';
 import { ExecutionsApi } from './executions.api';
 
 /** Enlace que Windows asocia al runner (lo registra `npm run autostart:install`). */
@@ -22,6 +23,22 @@ export type RunnerReadiness = 'connected' | 'no-runners' | 'timeout';
 @Injectable({ providedIn: 'root' })
 export class RunnerLauncher {
   private readonly api = inject(ExecutionsApi);
+  private readonly toast = inject(Toast);
+
+  /** Deja un runner listo para ejecutar y avisa si no se pudo. Devuelve si tiene sentido seguir. */
+  async prepare(): Promise<boolean> {
+    const readiness = await this.ensureOnline();
+    if (readiness === 'no-runners') {
+      this.toast.error('Todavía no hay ningún runner: créalo en «Runners» para poder ejecutar.');
+      return false;
+    }
+    if (readiness === 'timeout') {
+      this.toast.info(
+        'El runner no se abrió solo. Ábrelo en tu PC (npm start) y la ejecución seguirá sola.',
+      );
+    }
+    return true;
+  }
 
   async ensureOnline(): Promise<RunnerReadiness> {
     let runners = await this.list();

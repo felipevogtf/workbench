@@ -82,21 +82,10 @@ export class RunPlanButton {
 
   protected async run(): Promise<void> {
     this.launching.set(true);
-    let readiness;
     try {
-      readiness = await this.launcher.ensureOnline();
+      if (!(await this.launcher.prepare())) return;
     } finally {
       this.launching.set(false);
-    }
-
-    if (readiness === 'no-runners') {
-      this.toast.error('Todavía no hay ningún runner: créalo en «Runners» para poder ejecutar.');
-      return;
-    }
-    if (readiness === 'timeout') {
-      this.toast.info(
-        'El runner no se abrió solo. Ábrelo en tu PC (npm start) y la ejecución seguirá sola.',
-      );
     }
 
     const execution = await this.store.start(this.openPr() ? {} : { openPullRequest: false });

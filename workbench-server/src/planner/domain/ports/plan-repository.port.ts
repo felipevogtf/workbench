@@ -3,7 +3,7 @@ import { PlanStatus } from '@planner/domain/entities/plan.props';
 
 export interface PlanRepositoryPort {
   findById(id: string): Promise<Plan | null>;
-  /** Historial de una tarea, del más nuevo al más antiguo. */
+  /** Historial de planes de una tarea, del más nuevo al más antiguo. Sin los encargos directos, que no son planes. */
   findByIssueId(issueId: string): Promise<Plan[]>;
   findByStatus(status: PlanStatus): Promise<Plan[]>;
   /** El plan en cola o generándose de una tarea, si lo hay. */

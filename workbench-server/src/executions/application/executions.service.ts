@@ -23,6 +23,7 @@ import {
   parseDoubts,
   parseObjection,
   parseFinalReview,
+  parseIntakeQuestion,
   parseQuestion,
   parseReview,
   parseTickets,
@@ -37,9 +38,12 @@ import {
   buildQuestionPrompt,
   buildReviewPrompt,
   buildTicketsPrompt,
+  directRequestOf,
+  MAX_INTAKE_QUESTIONS,
   MAX_REVIEW_ROUNDS,
   cleanPullRequestTitle,
   MAX_TICKETS,
+  referenceText,
   relatedBranchesBlock,
 } from '@executions/domain/prompts';
 import { mentionedTicketKeys } from '@core/text/ticket-mentions';
@@ -127,10 +131,17 @@ export class ExecutionsService {
   /** Preguntas recién escaladas: Lucy las decide en segundo plano cuando ya se guardó la ejecución. */
   private readonly toDecide = new Map<string, string>();
 
-  /** Empieza a ejecutar la tarea con su último plan. Revisa todo lo que puede fallar antes de encolar. */
+  /**
+   * Empieza a ejecutar la tarea con su último plan o, con `direct`, con lo que dice la tarea: Lucy la investiga y crea los
+   * tickets sin pasar por el planificador. Revisa todo lo que puede fallar antes de encolar.
+   */
   async start(
     issueId: string,
-    options: { branchType?: BranchType; openPullRequest?: boolean } = {},
+    options: {
+      branchType?: BranchType;
+      openPullRequest?: boolean;
+      direct?: boolean;
+    } = {},
   ): Promise<Execution> {
     const task = await this.tasks.getTask(issueId);
     if (!task) throw DomainError.notFound(`Issue with id ${issueId} not found`);
@@ -144,8 +155,10 @@ export class ExecutionsService {
       );
     }
 
-    const plan = await this.plans.getLatestReadyPlan(issueId);
-    if (!plan) {
+    const ready = options.direct
+      ? null
+      : await this.plans.getLatestReadyPlan(issueId);
+    if (!options.direct && !ready) {
       throw new DomainError('The task needs a ready plan before it can run');
     }
 
@@ -177,13 +190,19 @@ export class ExecutionsService {
     const id = crypto.randomUUID();
     // Cada ejecución de la tarea lleva su propia rama: la de las anteriores sigue en el remoto con su PR.
     const attempt = (await this.executions.findByIssueId(issueId)).length + 1;
-    const name = await this.branchSubject(task, plan.content);
+    const name = await this.branchSubject(
+      task,
+      ready?.content ?? directRequestOf(task),
+    );
     const branch = branchNameFor({
       taskName: name,
       type: options.branchType ?? branchTypeOf(name),
       key: task.key,
       attempt,
     });
+    // El encargo se guarda recién aquí: si algo de lo anterior falla, no queda nada a medias.
+    const plan =
+      ready ?? (await this.plans.createDirect(issueId, directRequestOf(task)));
     const execution = Execution.create({
       id,
       issueId,
@@ -192,6 +211,7 @@ export class ExecutionsService {
       branch,
       extraRepos: repos.slice(1).map((repo) => ({ repo, branch })),
       openPullRequest: options.openPullRequest,
+      direct: options.direct,
     });
     execution.setStage('tickets', 'running');
 
@@ -412,6 +432,19 @@ export class ExecutionsService {
 
     await this.resolveQuestion(execution, ticket, 'user', answer);
     return this.executions.save(execution);
+  }
+
+  /** El usuario contesta lo que Lucy preguntó antes de crear los tickets, y ella los crea con su respuesta. */
+  async answerIntake(executionId: string, text: string): Promise<Execution> {
+    const execution = await this.executions.findById(executionId);
+    if (!execution) {
+      throw DomainError.notFound(`Execution with id ${executionId} not found`);
+    }
+    execution.answerBeforeTickets(text);
+    const job = await this.buildJob(execution, 'tickets');
+    await this.executions.save(execution);
+    await this.jobs.save(job);
+    return execution;
   }
 
   /**
@@ -768,7 +801,7 @@ export class ExecutionsService {
 
       const [task, plan, lucy] = await Promise.all([
         this.tasks.getTask(execution.issueId),
-        this.plans.getPlan(execution.planId),
+        this.planOf(execution).catch(() => null),
         this.agents.getDefault('task-tickets'),
       ]);
       const reply = await this.agents.chat({
@@ -776,7 +809,8 @@ export class ExecutionsService {
           assistantName: lucy.displayName?.trim() || lucy.name,
           askerName: question.from,
           taskName: task?.name ?? execution.branch,
-          plan: plan?.content ?? null,
+          plan,
+          direct: execution.intake !== null,
           ticket,
           question: question.text,
         }),
@@ -812,12 +846,29 @@ export class ExecutionsService {
 
     switch (job.kind) {
       case 'tickets': {
+        const asked = this.canAskBeforeTickets(execution)
+          ? parseIntakeQuestion(output)
+          : null;
+        if (asked) {
+          execution.askBeforeTickets(asked);
+          return;
+        }
         const drafts = parseTickets(
           output,
           MAX_TICKETS,
           execution.targets().map((target) => target.repo.fullName),
         );
         execution.setTickets(drafts.map((draft) => this.ticketFrom(draft)));
+        // Lo que Lucy supuso queda como duda en su ticket: el usuario lo ve antes del play, y la PR también lo dice.
+        for (const [index, draft] of drafts.entries()) {
+          for (const assumption of draft.assumptions ?? []) {
+            await this.addDoubt(
+              execution.tickets[index],
+              job,
+              `Supuse esto: ${assumption}`,
+            );
+          }
+        }
         await this.assignTickets(execution);
         // Sigue siendo un borrador: el usuario ajusta los tickets y quién los hace, y empieza con el play.
         execution.setStage('tickets', 'done');
@@ -1057,9 +1108,15 @@ export class ExecutionsService {
 
   /** Un ticket nuevo, sin trabajo hecho, a partir de lo que dio el agente o el usuario. */
   private ticketFrom(draft: TicketDraft): ExecutionTicket {
+    const { title, description, level, repo, criteria, files } = draft;
     return {
       id: crypto.randomUUID(),
-      ...draft,
+      title,
+      description,
+      level,
+      ...(repo ? { repo } : {}),
+      criteria,
+      files,
       developerId: null,
       reviewerId: null,
       status: 'pending',
@@ -1157,6 +1214,7 @@ export class ExecutionsService {
 
     const agent = await this.agentFor(kind, ticket);
     const plan = await this.planOf(execution);
+    const direct = execution.intake !== null;
     const task = await this.tasks.getTask(execution.issueId);
     const repoName = target.repo.fullName;
     const recipe = await this.recipeOf([repoName, ...otherRepos]);
@@ -1170,6 +1228,7 @@ export class ExecutionsService {
       payload.prompt = buildFinalReviewPrompt({
         taskName: task?.name ?? execution.branch,
         plan,
+        direct,
         tickets: execution.tickets,
         targets: execution.targets().map((each) => ({
           repoName: each.repo.fullName,
@@ -1184,6 +1243,9 @@ export class ExecutionsService {
         taskName: task?.name ?? execution.branch,
         taskDescription: task?.description ?? null,
         plan,
+        ...(direct
+          ? { direct: { canAsk: this.canAskBeforeTickets(execution) } }
+          : {}),
         repoName,
         otherRepos,
         recipe,
@@ -1197,6 +1259,7 @@ export class ExecutionsService {
           index,
           total: execution.tickets.length,
           plan,
+          direct,
           repoName,
           otherTickets: execution.tickets.filter((other) => other !== ticket),
           otherRepos,
@@ -1594,7 +1657,15 @@ export class ExecutionsService {
   private async planOf(execution: Execution): Promise<string> {
     const plan = await this.plans.getPlan(execution.planId);
     if (!plan) throw new DomainError('The plan of this execution was deleted');
-    return plan.content;
+    return referenceText(plan.content, execution.intake);
+  }
+
+  /** Solo sin plan, y con un tope: después Lucy crea los tickets con lo que sabe y deja dicho lo que supuso. */
+  private canAskBeforeTickets(execution: Execution): boolean {
+    return (
+      execution.intake !== null &&
+      execution.intake.answers.length < MAX_INTAKE_QUESTIONS
+    );
   }
 
   /** Marca la etapa del trabajo como fallida y la ejecución con el motivo. */

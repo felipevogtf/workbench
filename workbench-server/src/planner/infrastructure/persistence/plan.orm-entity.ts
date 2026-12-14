@@ -20,6 +20,10 @@ export class PlanOrmEntity {
   @Column({ type: 'uuid' })
   issue_id!: string;
 
+  /** `planned` o `direct` (el encargo del usuario, sin planificar). */
+  @Column({ type: 'varchar', default: 'planned' })
+  kind!: string;
+
   @Column({ type: 'varchar' })
   status!: string;
 

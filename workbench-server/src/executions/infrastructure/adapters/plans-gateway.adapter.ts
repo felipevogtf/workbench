@@ -20,6 +20,11 @@ export class PlansGatewayAdapter implements PlansGatewayPort {
     );
   }
 
+  async createDirect(issueId: string, content: string): Promise<ReadyPlan> {
+    const plan = await this.plans.createDirect(issueId, content);
+    return { id: plan.id, content };
+  }
+
   async getPlan(id: string): Promise<ReadyPlan | null> {
     try {
       return this.toReady(await this.plans.get(id));

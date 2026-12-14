@@ -141,6 +141,11 @@ export class PlansService {
     return plan;
   }
 
+  /** Guarda el encargo del usuario como el «plan» de una ejecución directa: no lo genera nadie ni queda en el historial. */
+  createDirect(issueId: string, content: string): Promise<Plan> {
+    return this.plans.save(Plan.direct({ issueId, content }));
+  }
+
   listByIssue(issueId: string): Promise<Plan[]> {
     return this.plans.findByIssueId(issueId);
   }

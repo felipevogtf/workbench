@@ -23,6 +23,7 @@ import { PageHeader } from '@shared/ui/page-header/page-header';
 import { Skeleton } from '@shared/ui/skeleton/skeleton';
 import { Spinner } from '@shared/ui/spinner/spinner';
 import { ExecutionChat } from '../../components/execution-chat/execution-chat';
+import { QuestionCard } from '../../components/question-card/question-card';
 import { TicketQuestions } from '../../components/ticket-questions/ticket-questions';
 import { TicketBoard } from '../../components/ticket-board/ticket-board';
 import { FinalReviewPanel } from '../../components/final-review-panel/final-review-panel';
@@ -88,6 +89,7 @@ const GENERAL = 'general';
     Skeleton,
     Spinner,
     ExecutionChat,
+    QuestionCard,
     TicketQuestions,
     TicketBoard,
     FinalReviewPanel,
@@ -310,8 +312,9 @@ export class ExecutionPage {
       case 'running':
         return executionProgress(execution) ?? '';
       case 'draft':
+        if (this.intakeQuestion()) return 'Lucy te hizo una pregunta antes de crear los tickets.';
         return this.ticketsRunning(execution)
-          ? 'Lucy está creando los tickets a partir del plan…'
+          ? `Lucy está creando los tickets a partir ${execution.intake ? 'de la tarea' : 'del plan'}…`
           : 'Los tickets están pendientes y ya asignados. Ajústalos con Lucy, abre uno para cambiar quién lo hace y pulsa Ejecutar.';
       case 'completed':
         return 'Todos los tickets están hechos y la pull request está abierta.';
@@ -398,7 +401,17 @@ export class ExecutionPage {
     void this.store.answer(reply.ticketId, reply.text);
   }
 
-  /** Lucy todavía está creando los tickets a partir del plan. */
+  /** Lo que Lucy preguntó antes de crear los tickets y todavía espera respuesta. */
+  protected readonly intakeQuestion = computed(() => {
+    const execution = this.store.detail();
+    return execution?.status === 'draft' ? (execution.intake?.question ?? null) : null;
+  });
+
+  protected answerIntake(text: string): void {
+    void this.store.answerIntake(text);
+  }
+
+  /** Lucy todavía está creando los tickets. */
   protected ticketsRunning(execution: ExecutionDetail): boolean {
     return execution.stages.some((stage) => stage.key === 'tickets' && stage.status === 'running');
   }
@@ -411,6 +424,7 @@ export class ExecutionPage {
   /** Por qué el play no se puede pulsar todavía; `null` si se puede. */
   protected playBlocker(execution: ExecutionDetail): string | null {
     if (this.ticketsRunning(execution)) return 'Lucy todavía está creando los tickets';
+    if (this.intakeQuestion()) return 'Lucy espera tu respuesta';
     if (!this.cards().some((card) => card.ticket.status === 'pending')) {
       return 'No hay tickets por ejecutar';
     }

@@ -215,6 +215,16 @@ export interface FinalReview {
   error: string | null;
 }
 
+/**
+ * Una ejecución directa: el usuario le pasó la tarea a Lucy sin planificarla. Antes de crear los tickets ella puede preguntar lo
+ * que cambie qué se construye; mientras espera, la ejecución sigue en borrador y nada corre.
+ */
+export interface ExecutionIntake {
+  /** Lo que espera respuesta del usuario; `null` si no hay nada pendiente. */
+  question: { text: string; askedAt: string } | null;
+  answers: { question: string; text: string; at: string }[];
+}
+
 export interface ExecutionProps {
   id: string;
   issueId: string;
@@ -233,6 +243,8 @@ export interface ExecutionProps {
   error: string | null;
   /** La revisión final pedida por el usuario; ausente si nunca se pidió. */
   finalReview?: FinalReview | null;
+  /** Solo en una ejecución directa (sin plan); `null` o ausente en las que siguen un plan. */
+  intake?: ExecutionIntake | null;
   /** Los cambios a los tickets del borrador; ausente si nunca hubo. */
   history?: TicketHistory;
   createdAt: Date;

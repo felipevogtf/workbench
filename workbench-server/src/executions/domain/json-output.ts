@@ -16,6 +16,8 @@ export interface TicketDraft {
   criteria: string[];
   /** Por dónde empezar: archivos o carpetas que Lucy espera que intervengan. Es una pista, no un límite. */
   files: string[];
+  /** Lo que Lucy decidió sin que se lo dijeran, para que el usuario lo confirme. */
+  assumptions?: string[];
 }
 
 export interface ReviewVerdict {
@@ -35,6 +37,7 @@ const MAX_CRITERION = 400;
 const MAX_CRITERIA = 10;
 const MAX_FILES = 15;
 const MAX_FILE = 200;
+const MAX_ASSUMPTIONS = 5;
 const MAX_ISSUES = 15;
 const MAX_FINDINGS = 20;
 const MAX_QUESTION = 1_500;
@@ -49,6 +52,15 @@ function list(value: unknown, max: number, itemMax: number): string[] {
     .map((item) => text(item, itemMax))
     .filter(Boolean)
     .slice(0, max);
+}
+
+/** Lo que Lucy pregunta en vez de crear los tickets (`{"question":"…"}`); `null` si no preguntó. */
+export function parseIntakeQuestion(output: string): string | null {
+  const json = extractJson(output) as Record<string, unknown> | null;
+  if (!json || (Array.isArray(json.tickets) && json.tickets.length > 0)) {
+    return null;
+  }
+  return text(json.question, MAX_QUESTION) || null;
 }
 
 /** Los tickets que creó el agente, validados y sin pasarse de `max`. */
@@ -76,6 +88,15 @@ export function parseTickets(
           : {}),
         criteria: list(item.criteria, MAX_CRITERIA, MAX_CRITERION),
         files: list(item.files, MAX_FILES, MAX_FILE),
+        ...(Array.isArray(item.assumptions) && item.assumptions.length > 0
+          ? {
+              assumptions: list(
+                item.assumptions,
+                MAX_ASSUMPTIONS,
+                MAX_CRITERION,
+              ),
+            }
+          : {}),
       };
     })
     .filter((ticket) => ticket.title && ticket.description);

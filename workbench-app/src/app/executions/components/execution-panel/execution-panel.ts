@@ -7,7 +7,6 @@ import { Card } from '@shared/ui/card/card';
 import { Checkbox } from '@shared/ui/checkbox/checkbox';
 import { Icon } from '@shared/ui/icon/icon';
 import { Spinner } from '@shared/ui/spinner/spinner';
-import { Toast } from '@shared/ui/toast/toast';
 import { IssueExecutionsStore } from '../../data-access/issue-executions.store';
 import { RunnerLauncher } from '../../data-access/runner-launcher';
 import {
@@ -39,7 +38,6 @@ export class ExecutionPanel {
   protected readonly store = inject(IssueExecutionsStore);
   private readonly router = inject(Router);
   private readonly launcher = inject(RunnerLauncher);
-  private readonly toast = inject(Toast);
 
   /** Se está despertando al runner antes de ejecutar. */
   protected readonly launching = signal(false);
@@ -59,21 +57,10 @@ export class ExecutionPanel {
   protected async run(): Promise<void> {
     // Antes de ejecutar, que haya un runner: si no está corriendo, se le pide a Windows que lo abra.
     this.launching.set(true);
-    let readiness;
     try {
-      readiness = await this.launcher.ensureOnline();
+      if (!(await this.launcher.prepare())) return;
     } finally {
       this.launching.set(false);
-    }
-
-    if (readiness === 'no-runners') {
-      this.toast.error('Todavía no hay ningún runner: créalo en «Runners» para poder ejecutar.');
-      return;
-    }
-    if (readiness === 'timeout') {
-      this.toast.info(
-        'El runner no se abrió solo. Ábrelo en tu PC (npm start) y la ejecución seguirá sola.',
-      );
     }
 
     const execution = await this.store.start(this.openPr() ? {} : { openPullRequest: false });

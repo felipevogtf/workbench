@@ -503,6 +503,140 @@ describe('ExecutionsService', () => {
     });
   });
 
+  describe('straight to Lucy, without a plan', () => {
+    const ASKS = JSON.stringify({ question: '¿Por correo o por Slack?' });
+    const ONE = JSON.stringify({
+      tickets: [
+        {
+          title: 'Avisar',
+          description: 'Enviar el aviso',
+          criteria: ['Llega'],
+          assumptions: ['Solo en días hábiles'],
+        },
+      ],
+    });
+    beforeEach(() => {
+      plans.plan = null;
+      tasks.task = {
+        ...tasks.task!,
+        name: 'Avisar al terminar',
+        description: 'Quiero un aviso cuando termine',
+      };
+    });
+
+    it('runs the request of the task itself, with no plan, and lets Lucy investigate it', async () => {
+      const execution = await service.start('issue-1', { direct: true });
+
+      expect(plans.plan?.content).toBe(
+        'Avisar al terminar\n\nQuiero un aviso cuando termine',
+      );
+      expect(execution.planId).toBe(plans.plan?.id);
+      const prompt = jobs.items.at(-1)!.payload.prompt;
+      expect(prompt).toContain('# Encargo del usuario');
+      expect(prompt).toContain('Nadie planificó esta tarea');
+      expect(prompt).toContain('{"question":"..."}');
+      expect(prompt).not.toContain('Plan aprobado');
+      expect(prompt).not.toContain('verifica el plan');
+      expect(prompt.split('Quiero un aviso cuando termine')).toHaveLength(2);
+    });
+
+    it('still needs a plan otherwise, and ignores the ready one when asked to go direct', async () => {
+      await expect(service.start('issue-1')).rejects.toThrow('ready plan');
+
+      plans.plan = { id: 'plan-1', content: '## Pasos' };
+      await service.start('issue-1', { direct: true });
+      expect(jobs.items.at(-1)!.payload.prompt).not.toContain('## Pasos');
+    });
+
+    it('saves nothing when the task cannot run', async () => {
+      tasks.task = { ...tasks.task!, repoUrls: [] };
+
+      await expect(service.start('issue-1', { direct: true })).rejects.toThrow(
+        'no repository',
+      );
+      expect(plans.plan).toBeNull();
+    });
+
+    it('shows what Lucy supposed before the play, and keeps the request in every prompt', async () => {
+      const { id } = await service.start('issue-1', { direct: true });
+      await answer({ output: ONE });
+
+      const ticket = (await service.get(id)).execution.tickets[0];
+      expect(ticket.doubts?.map((doubt) => doubt.text)).toEqual([
+        'Supuse esto: Solo en días hábiles',
+      ]);
+      expect(ticket).not.toHaveProperty('assumptions');
+
+      await service.begin(id);
+      expect(jobs.items.at(-1)!.payload.prompt).toContain(
+        '# Encargo del usuario (solo de contexto',
+      );
+    });
+
+    it('waits for the user when Lucy asks, and creates the tickets with the answer', async () => {
+      const { id } = await service.start('issue-1', { direct: true });
+      await answer({ output: ASKS });
+
+      const waiting = (await service.get(id)).execution;
+      expect(waiting.status).toBe('draft');
+      expect(waiting.intake?.question?.text).toBe('¿Por correo o por Slack?');
+      expect(waiting.stages[0].status).toBe('pending');
+      expect(jobs.items.filter((job) => job.isOpen)).toHaveLength(0);
+      await expect(service.begin(id)).rejects.toMatchObject({
+        kind: 'conflict',
+      });
+
+      await service.answerIntake(id, '  Por Slack  ');
+      const job = jobs.items.at(-1)!;
+      expect(job).toMatchObject({ kind: 'tickets', status: 'pending' });
+      expect(job.payload.prompt).toContain('## Lo que el usuario aclaró');
+      expect(job.payload.prompt).toContain('Respuesta: Por Slack');
+
+      await answer({ output: ONE });
+      await service.begin(id);
+      // Quien desarrolla también ve lo que se aclaró.
+      expect(jobs.items.at(-1)!.payload.prompt).toContain(
+        'Respuesta: Por Slack',
+      );
+    });
+
+    it('stops asking after two answers', async () => {
+      const { id } = await service.start('issue-1', { direct: true });
+      for (const reply of ['Uno', 'Dos']) {
+        await answer({ output: ASKS });
+        await service.answerIntake(id, reply);
+      }
+      expect(jobs.items.at(-1)!.payload.prompt).toContain('no hagas otra');
+
+      await answer({ output: ASKS });
+      expect((await service.get(id)).execution.status).toBe('failed');
+    });
+
+    it('only takes an answer when there is a question, and not an empty one', async () => {
+      const { id } = await service.start('issue-1', { direct: true });
+      await expect(service.answerIntake(id, 'Hola')).rejects.toMatchObject({
+        kind: 'conflict',
+      });
+      await answer({ output: ASKS });
+      await expect(service.answerIntake(id, '  ')).rejects.toThrow('empty');
+
+      await service.cancel(id);
+      await expect(service.answerIntake(id, 'Hola')).rejects.toMatchObject({
+        kind: 'conflict',
+      });
+    });
+
+    it('does not take a question from Lucy as valid when there is a plan', async () => {
+      plans.plan = { id: 'plan-1', content: '## Pasos' };
+      const { id } = await service.start('issue-1');
+      await answer({ output: ASKS });
+
+      const { execution } = await service.get(id);
+      expect(execution.status).toBe('failed');
+      expect(execution.intake).toBeNull();
+    });
+  });
+
   describe('when the developer cannot do what the reviewer asked', () => {
     it('fails with the explanation of the developer, and leaves no stage spinning', async () => {
       const execution = await service.start('issue-1');

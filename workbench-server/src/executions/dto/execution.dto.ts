@@ -15,6 +15,7 @@ import {
 import type { AppliedAction } from '@executions/domain/chat-actions';
 import type { ChatProposal } from '@executions/domain/chat-proposals';
 import {
+  ExecutionIntake,
   ExecutionRepo,
   ExecutionStatus,
   ExecutionTarget,
@@ -74,6 +75,8 @@ export class ExecutionResponseDto {
   error!: string | null;
   /** La revisión final que pidió el usuario, si la pidió. */
   finalReview!: FinalReview | null;
+  /** Solo en una ejecución directa: lo que Lucy preguntó antes de crear los tickets. */
+  intake!: ExecutionIntake | null;
   /** Los últimos cambios a los tickets del borrador (de Lucy y del usuario), con lo que hace falta para deshacerlos. */
   changes!: TicketChangeView[];
   createdAt!: string;
@@ -165,6 +168,11 @@ export class StartExecutionDto {
   @IsOptional()
   @IsBoolean()
   openPullRequest?: boolean;
+
+  /** `true`: sin plan; Lucy investiga la tarea y crea los tickets a partir de lo que dice. */
+  @IsOptional()
+  @IsBoolean()
+  direct?: boolean;
 }
 
 /** Un ticket nuevo para sumar a una ejecución terminada. */

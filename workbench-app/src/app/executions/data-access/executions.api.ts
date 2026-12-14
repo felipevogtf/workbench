@@ -16,14 +16,21 @@ import {
   Runner,
 } from '../models/execution';
 
+export interface StartOptions {
+  /** `false`: solo sube la rama, sin abrir la PR. */
+  openPullRequest?: boolean;
+  /** Sin plan: Lucy crea los tickets a partir de lo que dice la tarea. */
+  direct?: boolean;
+}
+
 /** Llamadas HTTP de las ejecuciones de tareas y de los runners (sin estado: el estado vive en los stores). */
 @Injectable({ providedIn: 'root' })
 export class ExecutionsApi {
   private readonly http = inject(HttpClient);
   private readonly base = inject(API_BASE_URL);
 
-  /** Empieza a ejecutar la tarea con su último plan; el trabajo lo hace el runner en segundo plano. */
-  start(issueId: string, options: { openPullRequest?: boolean } = {}): Observable<Execution> {
+  /** Empieza a ejecutar la tarea; el trabajo lo hace el runner en segundo plano. */
+  start(issueId: string, options: StartOptions = {}): Observable<Execution> {
     return this.http.post<Execution>(`${this.base}/issues/${issueId}/executions`, options);
   }
 
@@ -64,6 +71,11 @@ export class ExecutionsApi {
     body: { developerId?: string; reviewerId?: string },
   ): Observable<Execution> {
     return this.http.patch<Execution>(`${this.base}/executions/${id}/tickets/${ticketId}`, body);
+  }
+
+  /** El usuario contesta lo que Lucy preguntó antes de crear los tickets. */
+  answerIntake(id: string, text: string): Observable<Execution> {
+    return this.http.post<Execution>(`${this.base}/executions/${id}/answer`, { text });
   }
 
   /** El usuario contesta la pregunta de un desarrollador (o acepta la recomendación de Lucy). */

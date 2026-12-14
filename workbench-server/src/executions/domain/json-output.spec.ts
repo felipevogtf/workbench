@@ -4,6 +4,7 @@ import {
   parseDecision,
   parseDoubts,
   parseFinalReview,
+  parseIntakeQuestion,
   parseObjection,
   parseQuestion,
 } from './json-output';
@@ -156,6 +157,24 @@ describe('parseQuestion', () => {
     expect(parseQuestion('pregunta: ¿Sí?')).toBe('¿Sí?');
     expect(parseQuestion('Terminé: agregué el banner.')).toBeNull();
     expect(parseQuestion('PREGUNTA:   ')).toBeNull();
+  });
+});
+
+describe('parseIntakeQuestion', () => {
+  it('takes the question Lucy gives instead of the tickets', () => {
+    expect(
+      parseIntakeQuestion('Necesito saber:\n{"question":" ¿A o B? "}'),
+    ).toBe('¿A o B?');
+  });
+
+  it('is null when there are tickets, or nothing is asked', () => {
+    expect(
+      parseIntakeQuestion(
+        '{"question":"¿A?","tickets":[{"title":"A","description":"b"}]}',
+      ),
+    ).toBeNull();
+    expect(parseIntakeQuestion('{"question":""}')).toBeNull();
+    expect(parseIntakeQuestion('{"tickets":[]}')).toBeNull();
   });
 });
 
