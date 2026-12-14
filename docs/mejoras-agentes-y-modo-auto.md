@@ -1,6 +1,6 @@
 # Mejoras de los agentes, agentes nube y modo auto
 
-Propuesta conversada el 2026-12-14. **Construidas las fases 1 y 2; el resto es solo plan.**
+Propuesta conversada el 2026-12-14. **Construidas las fases 1, 2 y 3; el resto es solo plan.**
 Decisiones tomadas el mismo día: ver el final.
 
 **Objetivo final:** que el workbench se mejore a sí mismo. Unos agentes encuentran problemas e ideas, tú eliges cuáles valen, y en los días que no
@@ -292,6 +292,27 @@ La fase 3 va antes del modo auto a propósito: sin verificación ni revisión fi
 - El runner no cambió.
 - Probado de punta a punta con el runner y Claude reales, en un repositorio desechable y con GitHub simulado: un error llegó de la tarea a la PR sin planificador, y una
   tarea vaga generó una pregunta. Falta usarlo en un repositorio de verdad, probar una tarea con varios repositorios y la revisión final de un encargo.
+
+**Fase 3, construida el 2026-12-14.**
+
+- **Verificación tras cada desarrollo (5).** El trabajo `develop` lleva `verify` si el proyecto tiene una. El runner la corre después del commit, solo si hubo
+  cambios y si el entorno no está caído, descarta lo que deje y devuelve `result.verification`. Si falla, el ticket vuelve al desarrollador con el final de la
+  salida, sin gastar una revisión, como máximo 2 veces por ticket (`ticket.verification.fixes`). Después pasa al revisor con el fallo a la vista y una duda. El
+  desarrollador puede decir `NO CORRESPONDE` también aquí. Un runner sin actualizar no manda el resultado y todo sigue como antes. La de antes de publicar sigue.
+- **Revisión final automática (6).** Corre antes de la primera PR si hay 2 o más tickets o uno complejo (varios repositorios implican varios tickets). Tiene su
+  módulo, `task-final`, y su agente («Revisor final», Opus, esfuerzo medio). Recibe un `git diff` por repositorio, contra la rama base que ahora informa el
+  runner al desarrollar. El informe va en la descripción de la PR, con «Revisión final»; si la revisión falla o no hay agente, se publica igual y la PR dice que
+  no se hizo. Si se agregan tickets mientras corre, el informe se descarta y se hace otro al terminarlos. Al cancelar, queda fallida. Lo que se corrige con la
+  PR ya abierta no la repite: el usuario la pide a mano, como antes.
+- **Revisor por dificultad (7).** Los revisores pueden tener nivel. Un ticket va al revisor de su nivel; si no hay, a los revisores sin nivel, por turnos. La
+  migración dejó a Pilar como revisora de los complejos (esfuerzo alto) si nadie la había tocado.
+- Los hallazgos `high` todavía no crean tickets: se decide tras 5 a 10 ejecuciones.
+- **La verificación todavía no está activa en ningún proyecto real:** hay que poner el nombre en el proyecto (`verify_command`) y el comando en
+  `verifications` del runner.
+- Probado de punta a punta con el runner y Claude reales y GitHub simulado: una verificación que exigía un `CHANGELOG.md` falló, el ticket volvió al
+  desarrollador sin gastar revisión y pasó; después vinieron la revisión final y la PR con su informe. En esa prueba el revisor y el revisor final marcaron el
+  `CHANGELOG.md` como «no pedido»: ahora sus prompts dicen que lo que se cambió para pasar la verificación lo exige el proyecto. Falta probarlo con un
+  proyecto real y con un ticket complejo.
 
 ## Decisiones tomadas (2026-12-14)
 

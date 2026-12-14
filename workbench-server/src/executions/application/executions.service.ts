@@ -41,6 +41,7 @@ import {
   directRequestOf,
   MAX_INTAKE_QUESTIONS,
   MAX_REVIEW_ROUNDS,
+  MAX_VERIFICATION_FIXES,
   cleanPullRequestTitle,
   MAX_TICKETS,
   referenceText,
@@ -81,6 +82,8 @@ import {
 const MAX_SUMMARY_CHARS = 4000;
 /** Preguntas que un desarrollador puede hacer en un mismo ticket: a la tercera se falla con lo que pasó. */
 const MAX_QUESTIONS = 2;
+/** Cuánto de la salida de la verificación se guarda en el ticket; el runner ya manda solo el final. */
+const MAX_VERIFICATION_CHARS = 4000;
 /** Cuántas dudas se guardan por ticket: las más recientes. */
 const MAX_DOUBTS = 5;
 
@@ -95,7 +98,7 @@ const AGENT_OF: Record<
   tickets: 'task-tickets',
   develop: 'task-developer',
   review: 'task-reviewer',
-  final: 'task-reviewer',
+  final: 'task-final',
 };
 
 /**
@@ -481,6 +484,7 @@ export class ExecutionsService {
     ticket.rounds = 0;
     ticket.feedback = null;
     ticket.objection = null;
+    ticket.verification = null;
     ticket.reviewNote = null;
     // La revisión compara contra el estado en que se reabrió: ve la corrección y no todo el ticket de nuevo.
     ticket.startSha = ticket.headSha;
@@ -616,7 +620,27 @@ export class ExecutionsService {
     return execution;
   }
 
-  /** El revisor final terminó: su informe queda en la ejecución, que sigue como estaba. */
+  /**
+   * Lanza la revisión de toda la rama antes de publicarla; `false` si no se pudo (p. ej. no hay un agente que sirva): queda
+   * dicho en la ejecución y se publica sin ella.
+   */
+  private async launchFinalReview(execution: Execution): Promise<boolean> {
+    execution.startFinalReview({ automatic: true });
+    try {
+      await this.enqueue(execution, 'final');
+      return true;
+    } catch (error) {
+      execution.failFinalReview(
+        error instanceof Error ? error.message : String(error),
+      );
+      return false;
+    }
+  }
+
+  /**
+   * El revisor final terminó, bien o mal: queda en la ejecución. Si la pidió el usuario, nada más se mueve; si la lanzó la
+   * ejecución, ahora se publica.
+   */
   private async finishFinalReview(job: Job): Promise<void> {
     const execution = await this.executions.findById(job.executionId);
     if (execution?.finalReview?.status !== 'running') return;
@@ -633,6 +657,16 @@ export class ExecutionsService {
       }
     } else {
       return;
+    }
+
+    if (execution.finalReview?.automatic && execution.status === 'running') {
+      if (execution.nextPendingTicket()) execution.dropFinalReview();
+      try {
+        await this.startNextTicket(execution);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        this.fail(execution, job, message);
+      }
     }
     await this.executions.save(execution);
   }
@@ -717,26 +751,66 @@ export class ExecutionsService {
     ].slice(-MAX_DOUBTS);
   }
 
-  /** Guarda el desacuerdo del desarrollador con las correcciones que se le pidieron, y dice si lo hubo. Solo vale al corregir. */
+  /** Guarda el desacuerdo del desarrollador con lo que se le pidió corregir, y dice si lo hubo. Solo vale al corregir. */
   private async objects(
     ticket: ExecutionTicket,
     job: Job,
     output: string,
   ): Promise<boolean> {
-    const reason = ticket.feedback?.length ? parseObjection(output) : null;
-    const agent =
-      reason && job.payload.agent
-        ? await this.agents.getById(job.payload.agent.id)
-        : null;
-    ticket.objection = reason
-      ? {
-          at: new Date().toISOString(),
-          from: this.agentLabel(agent, job),
-          issues: ticket.feedback ?? [],
-          reason,
-        }
+    const issues = [
+      ...(ticket.feedback ?? []),
+      ...(ticket.verification?.ok === false
+        ? [`Que pase la verificación «${ticket.verification.name}»`]
+        : []),
+    ];
+    const reason = issues.length > 0 ? parseObjection(output) : null;
+    if (!reason) return false;
+    const agent = job.payload.agent
+      ? await this.agents.getById(job.payload.agent.id)
       : null;
-    return reason !== null;
+    ticket.objection = {
+      at: new Date().toISOString(),
+      from: this.agentLabel(agent, job),
+      issues,
+      reason,
+    };
+    return true;
+  }
+
+  /**
+   * Anota cómo salió la verificación del proyecto sobre lo que se acaba de desarrollar. Si falló, el ticket vuelve al
+   * desarrollador sin gastar una revisión (`true`), hasta un tope; después pasa al revisor con el fallo a la vista.
+   */
+  private async returnsForVerification(
+    execution: Execution,
+    ticket: ExecutionTicket,
+    job: Job,
+  ): Promise<boolean> {
+    const result = job.result?.verification;
+    if (!result) return false;
+    const fixes = ticket.verification?.fixes ?? 0;
+    ticket.verification = {
+      name: result.name,
+      ok: result.ok,
+      output: result.output.slice(0, MAX_VERIFICATION_CHARS),
+      fixes,
+    };
+    if (result.ok) return false;
+
+    if (fixes >= MAX_VERIFICATION_FIXES) {
+      await this.addDoubt(
+        ticket,
+        job,
+        `La verificación «${result.name}» sigue fallando tras ${fixes} correcciones.`,
+      );
+      return false;
+    }
+    ticket.verification.fixes += 1;
+    // Lo que pidió el revisor ya se trabajó en esta vuelta: ahora solo falta que pase la verificación.
+    ticket.feedback = null;
+    this.refreshStages(execution);
+    await this.enqueue(execution, 'develop', ticket);
+    return true;
   }
 
   private async sendToReview(
@@ -890,6 +964,16 @@ export class ExecutionsService {
             await this.sendToReview(execution, ticket);
             return;
           }
+          // Se le devolvió porque fallaba la verificación y no encontró qué cambiar: lo que había sigue valiendo.
+          if (ticket.verification?.ok === false) {
+            await this.addDoubt(
+              ticket,
+              job,
+              `La verificación «${ticket.verification.name}» fallaba y el desarrollador no encontró qué cambiar.`,
+            );
+            await this.sendToReview(execution, ticket);
+            return;
+          }
           // Casi siempre es porque no pudo hacer algo (un comando sin permiso, por ejemplo): su
           // explicación es lo que le sirve a quien lee el error.
           ticket.summary = output.slice(0, MAX_SUMMARY_CHARS) || null;
@@ -898,12 +982,21 @@ export class ExecutionsService {
             `The developer made no changes for the ticket "${ticket.title}"${why ? `: ${why}` : ''}`,
           );
         }
+        const developedIn = execution.targetOf(ticket.repo);
+        if (job.result?.baseBranch && !developedIn.baseBranch) {
+          // La revisión final compara con ella antes de que se publique nada.
+          execution.setTargetBaseBranch(
+            developedIn.repo.fullName,
+            job.result.baseBranch,
+          );
+        }
         ticket.startSha ??= headBefore ?? null;
         ticket.headSha = headAfter;
         ticket.summary = output.slice(0, MAX_SUMMARY_CHARS) || null;
         const doubt = parseDoubts(output);
         if (doubt) await this.addDoubt(ticket, job, doubt);
         await this.objects(ticket, job, output);
+        if (await this.returnsForVerification(execution, ticket, job)) return;
         await this.sendToReview(execution, ticket);
         return;
       }
@@ -962,6 +1055,8 @@ export class ExecutionsService {
         }
         ticket.status = 'developing';
         ticket.feedback = issues;
+        // El revisor ya lo resolvió: si el desarrollador sigue en desacuerdo, lo dirá de nuevo.
+        ticket.objection = null;
         this.refreshStages(execution);
         await this.enqueue(execution, 'develop', ticket);
         return;
@@ -1010,6 +1105,7 @@ export class ExecutionsService {
                       .map((other) => other.repo.fullName)
                       .filter((name) => name !== target.repo.fullName),
                     members: task?.members,
+                    finalReview: execution.finalReview,
                   }),
                 })
                 .catch((error: unknown) => {
@@ -1132,11 +1228,17 @@ export class ExecutionsService {
     };
   }
 
-  /** Sigue con el próximo ticket sin desarrollar o, si no quedan, publica la rama. */
+  /** Sigue con el próximo ticket sin desarrollar o, si no quedan, revisa la rama completa (si hace falta) y la publica. */
   private async startNextTicket(execution: Execution): Promise<void> {
     const ticket = execution.nextPendingTicket();
     if (!ticket) {
       this.refreshStages(execution);
+      if (
+        execution.needsFinalReview &&
+        (await this.launchFinalReview(execution))
+      ) {
+        return;
+      }
       execution.setStage('publish', 'running');
       await this.jobs.save(
         await this.buildJob(
@@ -1157,7 +1259,7 @@ export class ExecutionsService {
 
   private async enqueue(
     execution: Execution,
-    kind: StageKey,
+    kind: StageKey | 'final',
     ticket?: ExecutionTicket,
   ): Promise<void> {
     await this.jobs.save(await this.buildJob(execution, kind, ticket));
@@ -1225,6 +1327,7 @@ export class ExecutionsService {
     };
 
     if (kind === 'final') {
+      if (execution.finalReview?.automatic) payload.keepEnvironment = true;
       payload.prompt = buildFinalReviewPrompt({
         taskName: task?.name ?? execution.branch,
         plan,
@@ -1265,6 +1368,8 @@ export class ExecutionsService {
           otherRepos,
           recipe,
         });
+        const verify = await this.verifyOf(repoName);
+        if (verify) payload.verify = verify;
         payload.commitMessage = `${ticket.title}\n\nTicket ${index}/${execution.tickets.length} de la ejecución ${execution.id.slice(0, 8)} del workbench.`;
       } else {
         payload.prompt = buildReviewPrompt({
@@ -1389,8 +1494,8 @@ export class ExecutionsService {
   }
 
   /**
-   * Reparte los tickets: cada uno al desarrollador de su nivel (o al que esté por defecto si no hay uno
-   * de ese nivel) y los revisores por turnos, empezando por el que está por defecto.
+   * Reparte los tickets: cada uno al desarrollador de su nivel (o al que esté por defecto si no hay uno de ese nivel) y a un
+   * revisor de su nivel; si no hay, a los que no tienen nivel, por turnos y empezando por el que está por defecto.
    */
   private async assignTickets(
     execution: Execution,
@@ -1410,8 +1515,12 @@ export class ExecutionsService {
       const index = execution.tickets.indexOf(ticket);
       const ofLevel = developers.find((agent) => agent.level === ticket.level);
       ticket.developerId = (ofLevel ?? fallback)?.id ?? null;
+      const suited = [ticket.level, null]
+        .map((level) => reviewers.filter((agent) => agent.level === level))
+        .find((group) => group.length > 0);
+      const turns = suited ?? reviewers;
       ticket.reviewerId =
-        reviewers.length > 0 ? reviewers[index % reviewers.length].id : null;
+        turns.length > 0 ? turns[index % turns.length].id : null;
     });
   }
 

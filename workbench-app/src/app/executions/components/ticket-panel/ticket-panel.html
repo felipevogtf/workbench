@@ -225,9 +225,21 @@
             </app-alert>
           }
 
+          @if (current.ticket.verification; as verification) {
+            @if (!verification.ok) {
+              <app-alert
+                tone="warning"
+                [heading]="'La verificación «' + verification.name + '» falla'"
+              >
+                <p>{{ verificationNote(verification) }}</p>
+                <pre class="verification" tabindex="0">{{ verification.output }}</pre>
+              </app-alert>
+            }
+          }
+
           @if (current.ticket.objection; as objection) {
             <app-alert tone="warning" heading="El desarrollador no estuvo de acuerdo">
-              <p>El revisor había pedido:</p>
+              <p>Se le había pedido:</p>
               <app-markdown-viewer [content]="list(objection.issues)" />
               <p>{{ objection.from }} responde:</p>
               <app-markdown-viewer [content]="objection.reason" />

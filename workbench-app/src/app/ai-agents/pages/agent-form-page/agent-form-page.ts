@@ -34,6 +34,7 @@ import {
   AgentModule,
   AgentProvider,
   EFFORT_OPTIONS,
+  LEVEL_MODULES,
   LEVEL_OPTIONS,
   MODULE_TOOLS,
   MODULE_OPTIONS,
@@ -104,8 +105,10 @@ export class AgentFormPage {
   private readonly module = toSignal(this.form.controls.module.valueChanges, {
     initialValue: this.form.controls.module.value,
   });
-  /** El nivel de ticket solo lo tienen los desarrolladores. */
-  protected readonly isDeveloper = computed(() => this.module() === 'task-developer');
+  /** El nivel de ticket solo lo tienen los desarrolladores y los revisores. */
+  protected readonly hasLevel = computed(() =>
+    LEVEL_MODULES.includes(this.module() as AgentModule),
+  );
 
   /** Herramientas que ofrece el módulo elegido (cada módulo tiene su lista de solo lectura). */
   protected readonly toolOptions = computed(() => MODULE_TOOLS[this.module() as AgentModule]);
@@ -202,9 +205,7 @@ export class AgentFormPage {
       displayName: this.form.controls.displayName.value.trim(),
       // Vacío = sin esfuerzo / sin nivel (el servidor los guarda como nulos).
       effort: (this.form.controls.effort.value || null) as AgentEffort | null,
-      level: (this.form.controls.module.value === 'task-developer'
-        ? this.form.controls.level.value || null
-        : null) as AgentLevel | null,
+      level: (this.hasLevel() ? this.form.controls.level.value || null : null) as AgentLevel | null,
       // Vacío = quitar la imagen.
       avatar: this.avatar() ?? '',
     };

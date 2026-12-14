@@ -86,11 +86,28 @@ describe('AgentFormPage', () => {
         'task-tickets',
         'task-developer',
         'task-reviewer',
+        'task-final',
         'auto-reply',
       ]);
       expect(root.querySelector<HTMLSelectElement>('#agent-module')?.value).toBe('task-developer');
       expect(root.querySelector('a[back]')?.getAttribute('href')).toBe('/executions/agents');
       expect(root.textContent).toContain('Nuevo trabajador');
+    });
+
+    it('lets only developers and reviewers take tickets of one level', async () => {
+      const fixture = await render();
+      const root: HTMLElement = fixture.nativeElement;
+      const module = root.querySelector<HTMLSelectElement>('#agent-module')!;
+      const offersLevel = async (value: string) => {
+        module.value = value;
+        module.dispatchEvent(new Event('change'));
+        await fixture.whenStable();
+        return root.querySelector('#agent-level') !== null;
+      };
+
+      expect(await offersLevel('task-reviewer')).toBe(true);
+      expect(await offersLevel('task-final')).toBe(false);
+      expect(await offersLevel('task-developer')).toBe(true);
     });
   });
 });

@@ -433,6 +433,21 @@ describe('the final review prompt', () => {
     expect(prompt).toContain('Duda de Kiwi: Supuse /ea');
   });
 
+  it('tells how the verification of the project went, and that what it asked for is not extra', () => {
+    const prompt = build({
+      tickets: [
+        {
+          ...ticket(),
+          verification: { name: 'check', ok: true, output: '', fixes: 1 },
+        },
+      ],
+    });
+
+    expect(prompt).toContain(
+      'Verificación «check» del proyecto: pasa (volvió 1 vez/veces al desarrollador',
+    );
+  });
+
   it('points at the diff of the whole branch against its base', () => {
     expect(build()).toContain('git diff origin/main...HEAD');
     expect(
@@ -459,6 +474,8 @@ describe('the final review prompt', () => {
     });
 
     expect(prompt).toContain('- acme/api: {{dir:acme/api}} (solo para leer');
+    // También se revisa lo que cambió ahí, con su propio diff.
+    expect(prompt).toContain('git -C {{dir:acme/api}} diff origin/main...HEAD');
   });
 
   it('asks for a JSON report, without changing files, and tells how to treat errors that were already there', () => {

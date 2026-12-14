@@ -259,3 +259,13 @@
   font-weight: 500;
   color: var(--text-color);
 }
+
+// El final de lo que imprimió la verificación: se desplaza dentro de su caja, no estira el panel.
+.verification {
+  max-height: 14rem;
+  margin: var(--space-2) 0 0;
+  overflow: auto;
+  font-size: 0.8rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

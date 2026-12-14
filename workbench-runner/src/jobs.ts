@@ -17,7 +17,7 @@ import {
   submoduleNotice,
   submodulePaths,
 } from './submodules';
-import type { JobAgent, JobOutcome, RunnerJob } from './types';
+import type { JobAgent, JobOutcome, JobResult, RunnerJob } from './types';
 import type { Workspaces } from './workspace';
 import {
   CODEGRAPH_SYSTEM_RULE,
@@ -112,24 +112,24 @@ export async function runJob(
 }
 
 /**
- * Si el proyecto tiene una verificación y este runner la tiene configurada, debe pasar antes de subir la rama: si falla, el
- * trabajo falla y la rama no se publica. Una verificación que este runner no conoce no detiene nada, pero queda dicho.
+ * Corre la verificación del proyecto, si tiene una y este runner la conoce; `null` si no. Una que este runner no tiene
+ * configurada no detiene nada, pero queda dicho.
  */
-async function verifyBeforePublish(
+async function verifyProject(
   job: RunnerJob,
   dir: string,
   context: JobContext,
-): Promise<void> {
+): Promise<JobResult['verification'] | null> {
   const name = job.payload.verify;
-  if (!name) return;
+  if (!name) return null;
   const argv = context.config.verifications[name];
   if (!argv) {
     context.onLog(
-      `La verificación «${name}» del proyecto no está configurada en este runner: se publica sin ella`,
+      `La verificación «${name}» del proyecto no está configurada en este runner: se sigue sin ella`,
     );
-    return;
+    return null;
   }
-  context.onLog(`Verificando antes de publicar: ${name}…`);
+  context.onLog(`Verificando: ${name}…`);
   const outcome = await runVerification(argv, {
     cwd: dir,
     env: context.environments?.processEnvOf(
@@ -139,13 +139,50 @@ async function verifyBeforePublish(
     signal: context.signal,
     onLine: context.onLog,
   });
-  if (!outcome.ok) {
-    throw new Error(
-      `La verificación «${name}» falló y la rama no se publicó:
-${outcome.output}`,
+  // Al detener el trabajo también se corta el comando: eso no es una verificación que falló.
+  if (context.signal.aborted) throw new Error('Trabajo detenido');
+  context.onLog(
+    outcome.ok
+      ? `Verificación «${name}» correcta`
+      : `La verificación «${name}» falló`,
+  );
+  return { name, ...outcome };
+}
+
+/**
+ * La verificación sobre lo que se acaba de desarrollar: solo informa, quien decide qué hacer es el servidor. Si el entorno del
+ * proyecto no se pudo levantar no se corre, porque fallaría por eso y no por el código.
+ */
+async function verifyDeveloped(
+  job: RunnerJob,
+  dir: string,
+  commit: string,
+  context: JobContext,
+  environment: { broken: boolean },
+): Promise<JobResult['verification'] | null> {
+  if (job.payload.verify && environment.broken) {
+    context.onLog(
+      `Sin entorno de pruebas no se corre la verificación «${job.payload.verify}»: se hará antes de publicar`,
     );
+    return null;
   }
-  context.onLog(`Verificación «${name}» correcta`);
+  const verification = await verifyProject(job, dir, context);
+  if (!verification) return null;
+  // Lo que haya creado o cambiado al correr no es trabajo del desarrollador: no debe llegar al próximo commit.
+  await context.environments?.reclaim(job.executionId, dir);
+  await restoreTo(dir, job.payload.branch, commit);
+  return verification;
+}
+
+/** Deja el worktree en un commit de su rama, sin nada de lo que haya quedado suelto. */
+async function restoreTo(
+  dir: string,
+  branch: string,
+  commit: string,
+): Promise<void> {
+  await git(['checkout', '-f', branch], { cwd: dir });
+  await git(['reset', '--hard', commit], { cwd: dir });
+  await git(['clean', '-fd'], { cwd: dir });
 }
 
 /**
@@ -203,7 +240,13 @@ async function runJobSteps(
   watch.lap('carpeta');
 
   if (job.kind === 'publish') {
-    await verifyBeforePublish(job, workspace.dir, context);
+    const verification = await verifyProject(job, workspace.dir, context);
+    if (verification && !verification.ok) {
+      throw new Error(
+        `La verificación «${verification.name}» falló y la rama no se publicó:
+${verification.output}`,
+      );
+    }
     watch.lap('verificación');
     context.onLog('Subiendo la rama…');
     await context.workspaces.push(workspace.dir, payload.branch);
@@ -412,10 +455,11 @@ También se levantaron los entornos de ${alsoUp.join(', ')}, solo para que sus d
     for (const other of consult) {
       await context.environments?.reclaim(job.executionId, other.dir);
     }
-    // La revisión final es lo último de su ejecución: no hay más trabajos que usen el entorno. Una pregunta del chat sobre una
+    // La revisión final que pide el usuario es lo último de su ejecución: no hay más trabajos que usen el entorno (la que va
+    // antes de publicar lo deja, con `keepEnvironment`). Una pregunta del chat sobre una
     // ejecución terminada deja lo que armó (carpeta y entorno): la siguiente pregunta llega a algo ya listo, y el barrido de entornos
     // inactivos lo baja solo.
-    if (job.kind === 'final')
+    if (job.kind === 'final' && !payload.keepEnvironment)
       await context.environments?.tearDown(job.executionId, context.onLog);
   }
   watch.lap('limpieza');
@@ -455,9 +499,7 @@ También se levantaron los entornos de ${alsoUp.join(', ')}, solo para que sus d
         'El revisor dejó archivos cambiados al correr los comandos: se descartan.',
       );
       // Con terminal puede haber hecho un commit o cambiado de rama: se vuelve a donde estaba.
-      await git(['checkout', '-f', payload.branch], { cwd: workspace.dir });
-      await git(['reset', '--hard', headBefore], { cwd: workspace.dir });
-      await git(['clean', '-fd'], { cwd: workspace.dir });
+      await restoreTo(workspace.dir, payload.branch, headBefore);
     }
   }
 
@@ -512,8 +554,22 @@ También se levantaron los entornos de ${alsoUp.join(', ')}, solo para que sus d
   ).trim();
 
   watch.lap('commit');
+  const verification =
+    headAfter === headBefore
+      ? null
+      : await verifyDeveloped(job, workspace.dir, headAfter, context, {
+          broken: !!environment && !environment.processEnv.COMPOSE_PROJECT_NAME,
+        });
+  if (verification) watch.lap('verificación');
   return {
-    result: { output, headBefore, headAfter },
+    result: {
+      output,
+      headBefore,
+      headAfter,
+      // El servidor la necesita para comparar la rama entera antes de publicarla.
+      baseBranch: workspace.baseBranch,
+      ...(verification ? { verification } : {}),
+    },
     costUsd: claude.costUsd,
     usage: claude.usage,
   };

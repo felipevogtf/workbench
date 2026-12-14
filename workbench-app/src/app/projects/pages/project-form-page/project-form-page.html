@@ -169,7 +169,7 @@
         <app-form-field
           label="Comando de verificación"
           for="project-verify"
-          hint="Debe pasar antes de publicar (por ejemplo el chequeo de capas). Es solo el nombre: el runner decide qué ejecuta."
+          hint="Se corre después de cada desarrollo: si falla, el ticket vuelve al desarrollador. También debe pasar antes de publicar. Es solo el nombre: el runner decide qué ejecuta."
           [error]="verifyInvalid() ? 'Una sola línea, de hasta 500 caracteres' : null"
         >
           <app-text-input

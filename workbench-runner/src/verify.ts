@@ -1,6 +1,6 @@
 import { defaultExec, type Exec } from './environment';
 
-/** Tiempo máximo de una verificación antes de publicar. */
+/** Tiempo máximo de una verificación. */
 export const VERIFY_TIMEOUT_MS = 10 * 60_000;
 /** Cuánto de la salida se conserva en el mensaje de error: lo útil está al final. */
 const TAIL_CHARS = 3_000;
@@ -38,6 +38,7 @@ export async function runVerification(
   const output = `${result.stdout}\n${result.stderr}`.trim();
   return {
     ok: result.code === 0,
-    output: output.length > TAIL_CHARS ? `…${output.slice(-TAIL_CHARS)}` : output,
+    output:
+      output.length > TAIL_CHARS ? `…${output.slice(-TAIL_CHARS)}` : output,
   };
 }

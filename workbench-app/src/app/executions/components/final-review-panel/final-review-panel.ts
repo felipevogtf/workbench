@@ -22,9 +22,9 @@ const SEVERITY_TONE: Record<FindingSeverity, BadgeTone> = {
 };
 
 /**
- * La revisión final: un revisor lee toda la rama contra el plan y los tickets y deja un informe. Se pide cuando la
- * ejecución terminó, gasta una llamada grande y no cambia nada por sí sola; cada hallazgo se puede convertir en un
- * ticket de corrección. Esta pieza no guarda nada: avisa al padre.
+ * La revisión final: un revisor lee toda la rama contra el plan y los tickets y deja un informe. Corre sola antes de abrir la PR
+ * si hay varios tickets o uno complejo, y se puede pedir cuando la ejecución terminó. No cambia nada por sí sola; cada
+ * hallazgo se puede convertir en un ticket de corrección. Esta pieza no guarda nada: avisa al padre.
  */
 @Component({
   selector: 'app-final-review-panel',
@@ -38,7 +38,8 @@ const SEVERITY_TONE: Record<FindingSeverity, BadgeTone> = {
           <p class="muted">
             Un revisor lee toda la rama contra el plan, los tickets y las recetas, y busca lo que la
             revisión de cada ticket no ve: partes del plan sin cubrir, tickets que no encajan entre
-            sí o suposiciones que el código contradice. Es opcional y gasta una llamada grande.
+            sí o suposiciones que el código contradice. Con varios tickets, o uno complejo, se hace
+            sola antes de abrir la PR; aquí no hizo falta, pero la puedes pedir.
           </p>
         } @else if (review()!.status === 'running') {
           <p class="running" role="status">

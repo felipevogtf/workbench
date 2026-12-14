@@ -103,6 +103,23 @@ describe('Agent', () => {
     ).toThrow(/not allowed/);
   });
 
+  it('lets only developers and reviewers have a level', () => {
+    for (const module of ['task-developer', 'task-reviewer'] as const) {
+      expect(
+        Agent.create({ ...valid, module, allowedTools: [], level: 'complex' })
+          .level,
+      ).toBe('complex');
+    }
+    expect(() =>
+      Agent.create({
+        ...valid,
+        module: 'task-final',
+        allowedTools: [],
+        level: 'complex',
+      }),
+    ).toThrow(/Only developers and reviewers/);
+  });
+
   it('lets the agents that run on the PC choose any plugin', () => {
     const developer = Agent.create({
       ...valid,

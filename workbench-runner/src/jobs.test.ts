@@ -608,6 +608,17 @@ describe('runJob', () => {
       assert.deepEqual(events, ['ensure', 'reclaim', 'tearDown']);
     });
 
+    it('the final review before publishing leaves the environment for the publication', async () => {
+      const { context } = setup();
+      const { environments, events } = fakeEnvironments();
+      const final = job('final');
+      final.payload.keepEnvironment = true;
+
+      await runJob(final, { ...context, environments });
+
+      assert.deepEqual(events, ['ensure', 'reclaim']);
+    });
+
     it('chat: on a running execution it gets the environment and leaves it for the next job', async () => {
       const { context } = setup();
       const { environments, events } = fakeEnvironments();
@@ -750,6 +761,98 @@ describe('runJob', () => {
       ),
       false,
     );
+  });
+
+  describe('develop: verification of the project', () => {
+    const verified = () => {
+      const developed = job('develop');
+      developed.payload.verify = 'arch';
+      return developed;
+    };
+    const dirOf = (context: JobContext) =>
+      join(
+        context.config.workDir,
+        'worktrees',
+        'web__workbench__vista-1234abcd',
+      );
+    const node = (code: string) => ({ arch: [process.execPath, '-e', code] });
+
+    it('reports that it passed, on what the agent left', async () => {
+      const { context } = setup();
+      context.config.verifications = node(
+        "require('node:fs').accessSync('feature.txt')",
+      );
+
+      const { result } = await runJob(verified(), context);
+
+      assert.equal(result.verification?.name, 'arch');
+      assert.equal(result.verification?.ok, true);
+      assert.equal(result.baseBranch, 'main');
+    });
+
+    it('reports the failure without losing the work, and leaves nothing it wrote', async () => {
+      const { context } = setup();
+      context.config.verifications = node(
+        "require('node:fs').writeFileSync('basura.txt','x');require('node:fs').writeFileSync('feature.txt','x');console.error('capa rota');process.exit(3)",
+      );
+
+      const { result } = await runJob(verified(), context);
+
+      assert.equal(result.verification?.ok, false);
+      assert.match(result.verification?.output ?? '', /capa rota/);
+      assert.notEqual(result.headAfter, result.headBefore);
+      const dir = dirOf(context);
+      assert.equal(
+        (await git(['rev-parse', 'HEAD'], { cwd: dir })).trim(),
+        result.headAfter,
+      );
+      assert.equal(
+        (await git(['status', '--porcelain'], { cwd: dir })).trim(),
+        '',
+      );
+    });
+
+    it('says nothing when this runner does not know it or the project has none', async () => {
+      const { context, logs } = setup();
+
+      const unknown = await runJob(verified(), context);
+      const none = await runJob(job('develop'), setup().context);
+
+      assert.equal('verification' in unknown.result, false);
+      assert.equal('verification' in none.result, false);
+      assert.ok(
+        logs.some((line) =>
+          line.includes('no está configurada en este runner'),
+        ),
+      );
+    });
+
+    it('does not run it without changes, nor blame the code when the environment is down', async () => {
+      const { context, logs } = setup();
+      context.config.verifications = node('process.exit(3)');
+      const down = {
+        ensure: async () => ({ notice: 'No se pudo', processEnv: {} }),
+        reclaim: async () => undefined,
+        processEnvOf: () => undefined,
+      } as unknown as Environments;
+
+      const broken = await runJob(verified(), {
+        ...context,
+        environments: down,
+      });
+
+      assert.equal('verification' in broken.result, false);
+      assert.ok(logs.some((line) => line.includes('Sin entorno de pruebas')));
+
+      process.env.FAKE_NO_CHANGES = '1';
+      try {
+        const idle = await runJob(verified(), context);
+        assert.equal(idle.result.headAfter, idle.result.headBefore);
+        assert.equal('verification' in idle.result, false);
+      } finally {
+        delete process.env.FAKE_NO_CHANGES;
+      }
+    });
   });
 
   describe('publish: verification of the project', () => {

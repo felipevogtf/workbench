@@ -51,7 +51,7 @@ uno o varios proyectos, sin ticket de Plane, con un plan que solo se crea cuando
 | `main_branch` | Rama principal. Hoy se asume en varios lados. |
 | `runner_environment` | Clave opcional del entorno en `runner.config.json` (solo referencia). |
 | `architecture_rules` | Markdown con las reglas de arquitectura (etapa 5). |
-| `verify_command` | Comando que debe pasar antes de publicar (etapa 5). Se resuelve en el runner; aquí solo se nombra. |
+| `verify_command` | Comando que corre tras cada desarrollo y debe pasar antes de publicar (etapa 5). Se resuelve en el runner; aquí solo se nombra. |
 
 `issue_projects(issue_id, repo, position)` en el módulo `tasks`: los proyectos de un ticket. Sin FK hacia `projects`; se une por la clave `repo`.
 
@@ -144,6 +144,8 @@ Todo está hecho y probado con tests (servidor 923, app 683, runner 152). Lo que
   la corre el runner **antes de subir la rama**: el servidor manda solo el *nombre* (`verify` en el trabajo `publish`) y el runner busca el comando en su configuración
   (`verifications` en `runner.config.json`: nombre → programa y argumentos, sin shell, en el worktree y con las variables del entorno de la ejecución). Si falla, no se publica;
   si el runner no conoce el nombre, publica y lo deja dicho en el registro. Nada que se edite en la app puede ejecutar comandos en el PC.
+  Desde la fase 3 de [mejoras-agentes-y-modo-auto.md](mejoras-agentes-y-modo-auto.md) también corre **después de cada desarrollo** (`verify` en el trabajo `develop`):
+  ahí solo informa (`result.verification`) y, si falla, el ticket vuelve al desarrollador con la salida, sin gastar una revisión.
 - **Etapa 6.** El proyecto de tareas (también los de Plane) puede declarar proyectos por defecto (`default_project_repos`); sirven a las tareas que no tienen los suyos. Orden:
   los de la tarea (o su grupo) → los del proyecto de tareas → las etiquetas.
 

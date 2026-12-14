@@ -4,6 +4,7 @@ import {
   AGENT_MODULES,
   AgentModule,
   DEFAULT_MODULE,
+  LEVEL_MODULES,
   MODULE_TOOLS,
   isAgentModule,
   isPluginTool,
@@ -143,8 +144,8 @@ export class Agent {
           'Agent level must be one of: ' + AGENT_LEVELS.join(', '),
         );
       }
-      if (props.module !== 'task-developer') {
-        throw new DomainError('Only a developer can have a level');
+      if (!LEVEL_MODULES.includes(props.module)) {
+        throw new DomainError('Only developers and reviewers can have a level');
       }
     }
 

@@ -94,7 +94,7 @@ describe('AgentListPage', () => {
     expect(row.textContent).toContain('Bajo');
   });
 
-  it('puts the chip of the ticket level only on the developers', async () => {
+  it('puts the chip of the ticket level only on who has one', async () => {
     const element: HTMLElement = (await render(TEAM)).nativeElement;
     const chips = (name: string) =>
       rowOf(element, name).querySelectorAll('.chips app-badge').length;

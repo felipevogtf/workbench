@@ -36,6 +36,8 @@ const REJECTED = JSON.stringify({
   summary: 'Falta algo',
   issues: ['Maneja el error 404'],
 });
+/** El informe de una revisión final que no encontró nada. */
+const NO_FINDINGS = JSON.stringify({ summary: 'Todo cubierto', findings: [] });
 
 describe('ExecutionsService', () => {
   let executions: InMemoryExecutions;
@@ -335,6 +337,7 @@ describe('ExecutionsService', () => {
 
       await answer(developed('bbb', 'ccc'));
       await answer({ output: APPROVED });
+      await answer({ output: NO_FINDINGS });
 
       const publish = jobs.items.at(-1)!;
       expect(publish.kind).toBe('publish');
@@ -373,6 +376,7 @@ describe('ExecutionsService', () => {
       await answer({ output: APPROVED });
       await answer(developed('bbb', 'ccc'));
       await answer({ output: APPROVED });
+      await answer({ output: NO_FINDINGS });
       expect(jobs.items.at(-1)!.kind).toBe('publish');
       await answer({ baseBranch: 'main' });
 
@@ -393,6 +397,7 @@ describe('ExecutionsService', () => {
         await answer({ output: APPROVED });
         await answer(developed('bbb', 'ccc'));
         await answer({ output: APPROVED });
+        await answer({ output: NO_FINDINGS });
         await answer({ baseBranch: 'main' });
         return execution;
       };
@@ -716,6 +721,7 @@ describe('ExecutionsService', () => {
       await answer({ output: APPROVED });
       await answer(developed('bbb', 'ccc'));
       await answer({ output: APPROVED });
+      await answer({ output: NO_FINDINGS });
 
       expect(await states(execution.id)).toMatchObject({
         develop: 'done',
@@ -830,6 +836,7 @@ describe('ExecutionsService', () => {
       await answer({ output: APPROVED });
       await answer(developed('b1', 'b2'));
       await answer({ output: APPROVED });
+      await answer({ output: NO_FINDINGS });
 
       const first = jobs.items.at(-1)!;
       expect([first.kind, first.payload.repo.fullName]).toEqual([
@@ -1228,6 +1235,7 @@ describe('ExecutionsService', () => {
       await answer({ output: APPROVED });
       await answer(developed('bbb', 'ccc'));
       await answer({ output: APPROVED });
+      await answer({ output: NO_FINDINGS });
       await answer({ baseBranch: 'main' });
       return execution.id;
     }
@@ -1651,7 +1659,8 @@ describe('ExecutionsService', () => {
 
         expect((await current(id)).finalReview?.status).toBe('running');
         expect(jobs.items.filter((job) => job.kind === 'final')).toHaveLength(
-          3,
+          // La automática y las tres que pidió el usuario.
+          4,
         );
       });
 
@@ -1682,6 +1691,278 @@ describe('ExecutionsService', () => {
           ticketId: first.id,
         });
       });
+    });
+  });
+
+  describe('the final review before publishing', () => {
+    const ONE = (level = 'medium') =>
+      JSON.stringify({
+        tickets: [{ title: 'Banner', description: 'd', level, criteria: [] }],
+      });
+    const REPORT = JSON.stringify({
+      summary: 'Falta una parte',
+      findings: [
+        {
+          severity: 'high',
+          file: 'src/api.ts',
+          issue: 'Nadie validó la fecha',
+          suggestion: 'Validarla al entrar',
+        },
+      ],
+    });
+    const current = async (id: string) => (await service.get(id)).execution;
+    const last = () => jobs.items.at(-1)!;
+
+    /** Con los tickets ya aprobados: lo que sigue es la revisión final, si hace falta, o publicar. */
+    async function approved(output: string, count: number) {
+      const execution = await service.start('issue-1');
+      await answer({ output });
+      await service.begin(execution.id);
+      for (let index = 0; index < count; index++) {
+        await answer({
+          ...developed(`a${index}`, `a${index + 1}`),
+          baseBranch: 'master',
+        });
+        await answer({ output: APPROVED });
+      }
+      return execution.id;
+    }
+
+    it('reads the whole branch with an agent of its own when there are several tickets', async () => {
+      const id = await approved(TICKETS_OUTPUT, 2);
+
+      expect(last()).toMatchObject({ kind: 'final', status: 'pending' });
+      expect(last().payload.agent?.id).toBe('agent-task-final');
+      // Todavía falta publicar, y la verificación de ese paso usa el mismo entorno.
+      expect(last().payload.keepEnvironment).toBe(true);
+      // La rama base la informó el runner al desarrollar: aún no se ha publicado nada.
+      expect(last().payload.prompt).toContain('git diff origin/master...HEAD');
+      expect((await current(id)).status).toBe('running');
+      expect((await current(id)).finalReview?.status).toBe('running');
+    });
+
+    it('also does it for a single complex ticket, and not for a single simpler one', async () => {
+      await approved(ONE('complex'), 1);
+      expect(last().kind).toBe('final');
+
+      tasks.task = { ...tasks.task!, id: 'issue-2' };
+      const execution = await service.start('issue-2');
+      jobs.items.splice(0, jobs.items.length - 1);
+      await answer({ output: ONE() });
+      await service.begin(execution.id);
+      await answer(developed('a', 'b'));
+      await answer({ output: APPROVED });
+      expect(last().kind).toBe('publish');
+    });
+
+    it('puts what it found in the pull request, and does not stop it', async () => {
+      const id = await approved(TICKETS_OUTPUT, 2);
+
+      await answer({ output: REPORT });
+      expect(last().kind).toBe('publish');
+      await answer({ baseBranch: 'main' });
+
+      expect((await current(id)).status).toBe('completed');
+      const { description } = pullRequests.created[0];
+      expect(description).toContain('### Revisión final');
+      expect(description).toContain('Falta una parte');
+      expect(description).toContain('Nadie validó la fecha');
+    });
+
+    it('publishes anyway when the review fails, and the pull request says so', async () => {
+      const id = await approved(TICKETS_OUTPUT, 2);
+
+      await answer({}, false, 'se acabó el tiempo');
+      expect(last().kind).toBe('publish');
+      await answer({ baseBranch: 'main' });
+
+      expect((await current(id)).status).toBe('completed');
+      expect(pullRequests.created[0].description).toContain(
+        'No se pudo hacer, así que nadie revisó la rama completa: se acabó el tiempo',
+      );
+    });
+
+    it('publishes without it when there is no agent that can do it', async () => {
+      const execution = await service.start('issue-1');
+      agents.missing = 'task-final';
+      await answer({ output: ONE('complex') });
+      await service.begin(execution.id);
+      await answer(developed('a', 'b'));
+      await answer({ output: APPROVED });
+
+      expect(last().kind).toBe('publish');
+      expect((await current(execution.id)).finalReview).toMatchObject({
+        status: 'failed',
+        error: 'no default agent',
+      });
+    });
+
+    it('starts over when tickets were added meanwhile: the report would not cover them', async () => {
+      const id = await approved(TICKETS_OUTPUT, 2);
+      await service.addTickets(id, [{ title: 'Otro', description: 'd' }]);
+
+      await answer({ output: REPORT });
+      expect(last().kind).toBe('develop');
+      expect((await current(id)).finalReview).toBeNull();
+
+      await answer(developed('x', 'y'));
+      await answer({ output: APPROVED });
+      expect(last().kind).toBe('final');
+    });
+
+    it('is not repeated for what is corrected after the pull request is open', async () => {
+      const id = await approved(ONE(), 1);
+      await answer({ baseBranch: 'main' });
+      await service.addTickets(id, [{ title: 'Otro', description: 'd' }]);
+      await answer(developed('x', 'y'));
+      await answer({ output: APPROVED });
+
+      expect(last().kind).toBe('publish');
+    });
+
+    it('does not stay running when the execution is cancelled', async () => {
+      const id = await approved(TICKETS_OUTPUT, 2);
+
+      await service.cancel(id);
+
+      expect((await current(id)).finalReview?.status).toBe('failed');
+    });
+
+    it('asked by the user, it does not move an execution that was reopened meanwhile', async () => {
+      const id = await approved(ONE(), 1);
+      await answer({ baseBranch: 'main' });
+      await service.requestFinalReview(id);
+      const [ticket] = (await current(id)).tickets;
+      await service.reopenTicket(id, ticket.id, 'Corrige');
+
+      await answer({ output: REPORT });
+
+      expect((await current(id)).finalReview?.status).toBe('done');
+      expect(jobs.items.filter((job) => job.kind === 'publish')).toHaveLength(
+        1,
+      );
+    });
+  });
+
+  describe('the verification after developing', () => {
+    const ONE = JSON.stringify({
+      tickets: [{ title: 'Banner', description: 'd', criteria: [] }],
+    });
+    const checked = (after: string, ok: boolean, output = 'Hecho') => ({
+      ...developed('aaa', after),
+      output,
+      verification: { name: 'check', ok, output: ok ? '' : '1 test falló' },
+    });
+    const last = () => jobs.items.at(-1)!;
+    const ticketOf = async (id: string) =>
+      (await service.get(id)).execution.tickets[0];
+
+    async function developing() {
+      verifyName = 'check';
+      const execution = await service.start('issue-1');
+      await answer({ output: ONE });
+      await service.begin(execution.id);
+      return execution.id;
+    }
+
+    it('is asked to the runner by its name, only when the project has one', async () => {
+      await developing();
+      expect(last()).toMatchObject({ kind: 'develop' });
+      expect(last().payload.verify).toBe('check');
+    });
+
+    it('goes to review when it passes, telling the reviewer', async () => {
+      const id = await developing();
+      await answer(checked('bbb', true));
+
+      expect(last().kind).toBe('review');
+      expect(last().payload.prompt).toContain('# Verificación «check»');
+      expect((await ticketOf(id)).verification).toMatchObject({
+        ok: true,
+        fixes: 0,
+      });
+    });
+
+    it('goes back to the developer with the output when it fails, without spending a review', async () => {
+      const id = await developing();
+      await answer(checked('bbb', false));
+
+      expect(last()).toMatchObject({ kind: 'develop', status: 'pending' });
+      expect(last().payload.prompt).toContain('La verificación «check» falla');
+      expect(last().payload.prompt).toContain('1 test falló');
+      expect(await ticketOf(id)).toMatchObject({
+        status: 'developing',
+        rounds: 0,
+        startSha: 'aaa',
+      });
+
+      await answer(checked('ccc', true));
+      expect(last().kind).toBe('review');
+      expect(last().payload.reviewFrom).toBe('aaa');
+      // Lo que agregó para que pase no es un cambio de más.
+      expect(last().payload.prompt).toContain('lo exige el proyecto');
+    });
+
+    it('goes to review after two corrections, with the failure in sight', async () => {
+      const id = await developing();
+      await answer(checked('bbb', false));
+      await answer(checked('ccc', false));
+      await answer(checked('ddd', false));
+
+      expect(last().kind).toBe('review');
+      expect(last().payload.prompt).toContain('1 test falló');
+      expect((await ticketOf(id)).doubts?.at(-1)?.text).toContain(
+        'sigue fallando tras 2 correcciones',
+      );
+    });
+
+    it('lets the developer say that the failure is not his', async () => {
+      const id = await developing();
+      await answer(checked('bbb', false));
+      await answer({
+        output: 'NO CORRESPONDE: ya fallaba en la rama principal',
+        headBefore: 'bbb',
+        headAfter: 'bbb',
+      });
+
+      expect(last().kind).toBe('review');
+      expect(last().payload.prompt).toContain(
+        'ya fallaba en la rama principal',
+      );
+      expect((await ticketOf(id)).objection?.issues).toEqual([
+        'Que pase la verificación «check»',
+      ]);
+    });
+
+    it('does not fail the execution when there was nothing to change', async () => {
+      const id = await developing();
+      await answer(checked('bbb', false));
+      await answer({ output: 'Ya pasa', headBefore: 'bbb', headAfter: 'bbb' });
+
+      expect(last().kind).toBe('review');
+      expect((await service.get(id)).execution.status).toBe('running');
+    });
+
+    it('keeps the disagreement with the reviewer while the verification is fixed', async () => {
+      const id = await developing();
+      await answer(checked('bbb', true));
+      await answer({ output: REJECTED });
+      await answer(
+        checked('ccc', false, 'NO CORRESPONDE: el 404 ya se maneja'),
+      );
+      await answer(checked('ddd', true));
+
+      expect(last().kind).toBe('review');
+      expect(last().payload.prompt).toContain('el 404 ya se maneja');
+      expect((await ticketOf(id)).rounds).toBe(1);
+    });
+
+    it('works as before with a runner that does not report it', async () => {
+      const id = await developing();
+      await answer(developed('aaa', 'bbb'));
+
+      expect(last().kind).toBe('review');
+      expect((await ticketOf(id)).verification ?? null).toBeNull();
     });
   });
 
@@ -1971,6 +2252,29 @@ describe('ExecutionsService', () => {
         'agent-task-reviewer',
         'agent-task-reviewer-2',
         'agent-task-reviewer',
+      ]);
+    });
+
+    it('gives a ticket to the reviewer of its level, and the rest to the ones without a level', async () => {
+      agents.extra = [
+        worker('agent-task-reviewer-2', { level: 'complex', effort: 'high' }),
+      ];
+      const execution = await service.start('issue-1');
+      await answer({
+        output: JSON.stringify({
+          tickets: [
+            { title: 'A', description: 'd', level: 'simple' },
+            { title: 'B', description: 'd', level: 'medium' },
+            { title: 'C', description: 'd', level: 'complex' },
+          ],
+        }),
+      });
+
+      const tickets = (await service.get(execution.id)).execution.tickets;
+      expect(tickets.map((t) => t.reviewerId)).toEqual([
+        'agent-task-reviewer',
+        'agent-task-reviewer',
+        'agent-task-reviewer-2',
       ]);
     });
 

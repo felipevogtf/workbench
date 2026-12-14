@@ -4,7 +4,7 @@ import type { RunnerConfig } from './config';
 import type { Environments } from './environment';
 import { InProcessExecutor, type Executor } from './executor';
 import { installedPlugins } from './plugins';
-import type { JobOutcome, JobUsage, RunnerJob } from './types';
+import type { JobOutcome, JobResult, JobUsage, RunnerJob } from './types';
 import type { Workspaces } from './workspace';
 
 export const VERSION = '0.1.0';
@@ -16,6 +16,16 @@ const BACKOFF_START_MS = 2_000;
 const BACKOFF_MAX_MS = 30_000;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** La salida de la verificación va al servidor fuera del registro, así que se limpia aparte. */
+export function cleanResult(result: JobResult): JobResult {
+  const { verification } = result;
+  if (!verification) return result;
+  return {
+    ...result,
+    verification: { ...verification, output: scrub(verification.output) },
+  };
+}
 
 /** Quita lo que sería una credencial en el registro que viaja al servidor. */
 export function scrub(text: string): string {
@@ -190,7 +200,7 @@ export class Worker {
       });
       outcome = {
         ok: true,
-        result: done.result,
+        result: cleanResult(done.result),
         costUsd: done.costUsd,
         ...(done.usage ? { usage: done.usage } : {}),
       };

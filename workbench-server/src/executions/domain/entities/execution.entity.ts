@@ -23,6 +23,8 @@ import {
 const MAX_REMOVED = 30;
 /** Cuántos cambios se recuerdan. */
 const MAX_CHANGES = 200;
+/** Desde cuántos tickets se revisa la rama entera. Varios repositorios siempre son varios tickets: cada uno toca uno solo. */
+const MIN_TICKETS_FOR_FINAL_REVIEW = 2;
 
 export class Execution {
   private constructor(private props: ExecutionProps) {}
@@ -570,6 +572,9 @@ export class Execution {
   }
 
   cancel(): void {
+    if (this.props.finalReview?.status === 'running') {
+      this.failFinalReview('The execution was cancelled');
+    }
     this.props.status = 'cancelled';
     this.props.finishedAt = new Date();
     for (const stage of this.props.stages) {
@@ -627,18 +632,36 @@ export class Execution {
     this.touch();
   }
 
-  /** El usuario pidió la revisión final: solo con la ejecución terminada y de una en una. */
-  startFinalReview(): void {
-    if (this.props.status !== 'completed') {
+  /**
+   * Si la rama se revisa entera antes de publicarla: con varios tickets o repositorios, o un ticket complejo, hay cosas que la
+   * revisión de cada ticket no ve. Una sola vez y antes de la primera PR: lo que se corrige después, el usuario la pide si quiere.
+   */
+  get needsFinalReview(): boolean {
+    if (this.props.finalReview) return false;
+    if (this.targets().some((target) => target.pullRequestUrl)) return false;
+    const { tickets } = this.props;
+    return (
+      tickets.length >= MIN_TICKETS_FOR_FINAL_REVIEW ||
+      tickets.some((ticket) => ticket.level === 'complex')
+    );
+  }
+
+  /**
+   * Empieza la revisión de toda la rama. La pide el usuario con la ejecución terminada, o la lanza sola la ejecución
+   * (`automatic`) antes de publicar. De una en una.
+   */
+  startFinalReview(options: { automatic?: boolean } = {}): void {
+    if (this.props.finalReview?.status === 'running') {
+      throw DomainError.conflict('The final review is already running');
+    }
+    if (this.props.status !== (options.automatic ? 'running' : 'completed')) {
       throw DomainError.conflict(
         'The final review can only be requested once the execution is completed',
       );
     }
-    if (this.props.finalReview?.status === 'running') {
-      throw DomainError.conflict('The final review is already running');
-    }
     this.props.finalReview = {
       status: 'running',
+      ...(options.automatic ? { automatic: true } : {}),
       requestedAt: new Date().toISOString(),
       finishedAt: null,
       summary: null,
@@ -662,6 +685,12 @@ export class Execution {
       findings: report.findings,
       error: null,
     };
+    this.touch();
+  }
+
+  /** Se sumaron tickets mientras se revisaba: el informe ya no habla de toda la rama y se hará otro al terminarlos. */
+  dropFinalReview(): void {
+    this.props.finalReview = null;
     this.touch();
   }
 

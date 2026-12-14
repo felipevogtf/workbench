@@ -1,7 +1,7 @@
 import type { EnvironmentConfig } from './environment';
 
 /**
- * `final` es la revisión de toda la rama que el usuario pide cuando la ejecución ya terminó; `chat` es una pregunta del
+ * `final` es la revisión de toda la rama, antes de publicarla o cuando el usuario la pide; `chat` es una pregunta del
  * usuario a Lucy, que contesta mirando la rama de la ejecución sin cambiarla; `cleanup` llega al detener una ejecución: baja
  * su entorno y quita sus carpetas de trabajo, sin agente.
  */
@@ -29,8 +29,13 @@ export interface JobPayload {
   context?: { sshUrl: string; fullName: string; branch: string }[];
   commitMessage?: string;
   reviewFrom?: string;
-  /** Solo en `publish`: el nombre de la verificación del proyecto, que debe pasar antes de subir la rama. */
+  /**
+   * El nombre de la verificación del proyecto: en `publish` debe pasar antes de subir la rama; en `develop` se corre sobre lo
+   * que dejó el agente y solo se informa cómo salió.
+   */
   verify?: string;
+  /** Solo en `final`: todavía falta publicar, así que el entorno de la ejecución se queda arriba. */
+  keepEnvironment?: boolean;
 }
 
 export interface JobAgent {
@@ -50,6 +55,8 @@ export interface JobResult {
   headBefore?: string;
   headAfter?: string;
   baseBranch?: string;
+  /** `develop`: cómo salió la verificación del proyecto sobre lo desarrollado; ausente si no corrió. */
+  verification?: { name: string; ok: boolean; output: string };
 }
 
 /** Tokens que gastó una llamada a Claude. */

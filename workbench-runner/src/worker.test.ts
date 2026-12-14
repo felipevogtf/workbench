@@ -3,7 +3,7 @@ import { createServer, type IncomingMessage, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { describe, it } from 'node:test';
 import { ServerApi } from './api';
-import { Worker, scrub } from './worker';
+import { Worker, cleanResult, scrub } from './worker';
 import { REPO, createRemote, testConfig } from './test-helpers';
 import type { RunnerJob } from './types';
 import { Workspaces } from './workspace';
@@ -215,5 +215,18 @@ describe('scrub', () => {
       'git clone https://***@bitbucket.org/a/b.git',
     );
     assert.equal(scrub('nada que ocultar'), 'nada que ocultar');
+  });
+
+  it('hides them too in the output of the verification, which travels in the result', () => {
+    const verification = {
+      name: 'check',
+      ok: false,
+      output: 'wbr_abcdefghijk',
+    };
+    assert.deepEqual(cleanResult({ headAfter: 'a', verification }), {
+      headAfter: 'a',
+      verification: { ...verification, output: '***' },
+    });
+    assert.deepEqual(cleanResult({ output: 'x' }), { output: 'x' });
   });
 });

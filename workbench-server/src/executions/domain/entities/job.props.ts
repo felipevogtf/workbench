@@ -2,9 +2,8 @@ import { StageKey } from './execution.props';
 import type { JobUsage } from '../usage';
 
 /**
- * Las etapas de la ejecución y, aparte, la revisión final que el usuario pide cuando ya terminó y las preguntas del chat de
- * Lucy que contesta el runner (`chat`) y la limpieza al detenerla (`cleanup`): esas no son parte de la ejecución, solo usan
- * su rama.
+ * Las etapas de la ejecución y, aparte, la revisión final de toda la rama (`final`), las preguntas del chat de Lucy que
+ * contesta el runner (`chat`) y la limpieza al detenerla (`cleanup`): estas dos no son parte de la ejecución, solo usan su rama.
  */
 export type JobKind = StageKey | 'final' | 'chat' | 'cleanup';
 
@@ -44,8 +43,13 @@ export interface JobPayload {
   commitMessage?: string;
   /** Solo en `review`: commit desde el que se revisa. */
   reviewFrom?: string;
-  /** Solo en `publish`: el nombre de la verificación del proyecto, que el runner debe pasar antes de subir la rama. */
+  /**
+   * El nombre de la verificación del proyecto. En `publish` debe pasar antes de subir la rama; en `develop` se corre sobre lo
+   * que dejó el desarrollador y se informa cómo salió.
+   */
   verify?: string;
+  /** Solo en `final`: todavía falta publicar, así que el runner no baja el entorno de la ejecución. */
+  keepEnvironment?: boolean;
   /**
    * El entorno de pruebas de los repositorios que lo tienen en la app, por `organización/repo`. Se agrega al entregar el
    * trabajo al runner (no se guarda con él): un reintento usa el que esté puesto en ese momento.
@@ -60,8 +64,10 @@ export interface JobResult {
   /** `develop`: commit antes y después de trabajar. */
   headBefore?: string;
   headAfter?: string;
-  /** `publish`: rama destino de la PR. */
+  /** Rama destino de la PR: en `publish` y, en los runners que ya la informan, en `develop`. */
   baseBranch?: string;
+  /** `develop`: cómo salió la verificación del proyecto; ausente si no corrió. */
+  verification?: { name: string; ok: boolean; output: string };
 }
 
 export interface JobProps {

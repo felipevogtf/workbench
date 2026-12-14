@@ -191,6 +191,8 @@ export interface ExecutionTicket {
   feedback: string[] | null;
   /** Lo que el desarrollador no quiso corregir y por qué; ausente o `null` si no hay desacuerdo. */
   objection?: TicketObjection | null;
+  /** Cómo salió la verificación del proyecto sobre el último desarrollo; ausente o `null` si no corrió. */
+  verification?: TicketVerification | null;
   summary: string | null;
   reviewNote: string | null;
   /** La pregunta que espera respuesta; `null` si no hay. */
@@ -201,6 +203,16 @@ export interface ExecutionTicket {
   /** Commit de la rama antes y después de desarrollar el ticket. */
   startSha?: string | null;
   headSha?: string | null;
+}
+
+/** El resultado de la verificación del proyecto (sus pruebas, su lint…) sobre lo desarrollado en un ticket. */
+export interface TicketVerification {
+  name: string;
+  ok: boolean;
+  /** El final de lo que imprimió. */
+  output: string;
+  /** Cuántas veces volvió el ticket al desarrollador porque fallaba. */
+  fixes: number;
 }
 
 /** Un repositorio de la ejecución con su rama y su PR (una tarea puede tocar varios). */
@@ -230,7 +242,7 @@ export interface Execution {
   /** `false`: la ejecución solo sube la rama, sin abrir la PR. */
   openPullRequest?: boolean;
   error: string | null;
-  /** La revisión final que pidió el usuario; ausente o `null` si nunca la pidió. */
+  /** La última revisión final; ausente o `null` si no ha habido. */
   finalReview?: FinalReview | null;
   /** Solo en una ejecución directa (sin plan); ausente o `null` en las que siguen un plan. */
   intake?: ExecutionIntake | null;
@@ -387,14 +399,18 @@ export const JOB_STATUS_TONE: Record<JobStatus, BadgeTone> = {
 
 /** Dónde va una ejecución en marcha, en una frase; `null` si no está en marcha. */
 export function executionProgress(
-  execution: Pick<Execution, 'status' | 'tickets'> | null,
+  execution: Pick<Execution, 'status' | 'tickets' | 'finalReview'> | null,
 ): string | null {
   if (!execution || execution.status !== 'running') return null;
   const tickets = execution.tickets;
   if (tickets.length === 0) return 'Creando los tickets del plan…';
 
   const index = tickets.findIndex((ticket) => ticket.status !== 'done');
-  if (index === -1) return 'Subiendo la rama y abriendo la PR…';
+  if (index === -1) {
+    return execution.finalReview?.status === 'running'
+      ? 'Revisando la rama completa antes de abrir la PR…'
+      : 'Subiendo la rama y abriendo la PR…';
+  }
   return `Ticket ${index + 1} de ${tickets.length}: ${TICKET_STATUS_LABEL[tickets[index].status]}`;
 }
 

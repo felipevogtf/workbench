@@ -170,6 +170,8 @@ export class FakeAgents implements AgentsGatewayPort {
   /** Los prompts con que se conversó con Lucy. */
   readonly chats: string[] = [];
   chatReply = 'Respuesta de Lucy';
+  /** El módulo que no tiene un agente por defecto. */
+  missing: ExecutionAgentModule | null = null;
 
   /** La carpeta de código con que se conversó en cada pregunta (`undefined` = una vacía). */
   readonly chatWorkdirs: (string | undefined)[] = [];
@@ -200,6 +202,8 @@ export class FakeAgents implements AgentsGatewayPort {
   }
 
   getDefault(module: ExecutionAgentModule): Promise<ResolvedAgent> {
+    if (module === this.missing)
+      return Promise.reject(new Error('no default agent'));
     return Promise.resolve(this.base(module));
   }
 
@@ -213,6 +217,7 @@ export class FakeAgents implements AgentsGatewayPort {
       'task-tickets',
       'task-developer',
       'task-reviewer',
+      'task-final',
     ];
     const all = [...modules.map((module) => this.base(module)), ...this.extra];
     return Promise.resolve(all.find((agent) => agent.id === id) ?? null);

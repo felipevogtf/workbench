@@ -111,11 +111,11 @@
         <app-select inputId="agent-effort" formControlName="effort" [options]="effortOptions" />
       </app-form-field>
 
-      @if (isDeveloper()) {
+      @if (hasLevel()) {
         <app-form-field
           label="Nivel de tickets"
           for="agent-level"
-          hint="Qué tickets toma: Lucy asigna un nivel a cada ticket y lo hace el desarrollador de ese nivel."
+          hint="Qué tickets toma: Lucy asigna un nivel a cada ticket y lo toman el desarrollador y el revisor de ese nivel. Si nadie tiene ese nivel, lo toma el desarrollador por defecto y los revisores sin nivel, por turnos."
         >
           <app-select inputId="agent-level" formControlName="level" [options]="levelOptions" />
         </app-form-field>

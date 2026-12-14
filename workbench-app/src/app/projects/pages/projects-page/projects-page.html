@@ -65,10 +65,7 @@
                     <app-badge tone="info" title="Tiene reglas de arquitectura">Reglas</app-badge>
                   }
                   @if (project.verifyCommand) {
-                    <app-badge
-                      tone="info"
-                      [title]="'Verificación antes de publicar: ' + project.verifyCommand"
-                    >
+                    <app-badge tone="info" [title]="'Verificación: ' + project.verifyCommand">
                       Verifica
                     </app-badge>
                   }

@@ -10,6 +10,7 @@ export const AGENT_MODULES = [
   'task-tickets',
   'task-developer',
   'task-reviewer',
+  'task-final',
   'auto-reply',
 ] as const;
 
@@ -20,6 +21,13 @@ export const DEFAULT_MODULE: AgentModule = 'pr-review';
 /** Los módulos cuyos agentes corren en el PC, donde están instalados los plugins. */
 const PLUGIN_MODULES: readonly AgentModule[] = [
   'task-tickets',
+  'task-developer',
+  'task-reviewer',
+  'task-final',
+];
+
+/** Los módulos cuyos agentes pueden tomar solo tickets de un tamaño. */
+export const LEVEL_MODULES: readonly AgentModule[] = [
   'task-developer',
   'task-reviewer',
 ];
@@ -87,6 +95,8 @@ export const MODULE_TOOLS: Record<AgentModule, readonly string[]> = {
   ],
   // Revisa con la misma terminal, sin editar (el runner descarta lo que deje).
   'task-reviewer': ['Read', 'Grep', 'Glob', 'Bash', 'Bash(aws:*)'],
+  // Lee la rama completa antes de publicarla, con lo mismo que un revisor.
+  'task-final': ['Read', 'Grep', 'Glob', 'Bash', 'Bash(aws:*)'],
   // Redacta respuestas en Slack con el estilo del usuario: no necesita el código ni nada del disco.
   'auto-reply': ['Read'],
   // El chat conversa sobre el código de una PR: puede leerlo y comparar ramas, nada más.

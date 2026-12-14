@@ -17,6 +17,7 @@ import {
   JOB_LABEL,
   TICKET_STATUS_LABEL,
   TICKET_STATUS_TONE,
+  TicketVerification,
 } from '../../models/execution';
 
 export type PanelTab = 'detail' | 'activity' | 'logs';
@@ -117,6 +118,13 @@ export class TicketPanel {
   /** Una lista de textos como lista de Markdown (los criterios y las correcciones traen formato). */
   protected list(items: readonly string[]): string {
     return items.map((item) => `- ${item}`).join('\n');
+  }
+
+  /** Qué pasó con el ticket por una verificación que falla. */
+  protected verificationNote(verification: TicketVerification): string {
+    if (verification.fixes === 0) return 'Se corrió sobre lo último que se desarrolló.';
+    const times = verification.fixes === 1 ? 'una vez' : `${verification.fixes} veces`;
+    return `El ticket volvió ${times} al desarrollador para arreglarla, sin gastar una revisión.`;
   }
 
   /** Las rutas, en código para que los guiones bajos no se lean como énfasis. */

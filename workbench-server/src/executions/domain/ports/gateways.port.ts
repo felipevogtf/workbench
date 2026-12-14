@@ -38,7 +38,7 @@ export interface PlansGatewayPort {
 export const PLANS_GATEWAY_PORT = Symbol('EXECUTIONS_PLANS_GATEWAY_PORT');
 
 export type ExecutionAgentModule =
-  'task-tickets' | 'task-developer' | 'task-reviewer';
+  'task-tickets' | 'task-developer' | 'task-reviewer' | 'task-final';
 
 export interface ResolvedAgent {
   id: string;
@@ -52,7 +52,7 @@ export interface ResolvedAgent {
   allowedTools: string[];
   /** Esfuerzo con que trabaja; `null` = el del modelo. */
   effort: string | null;
-  /** Solo desarrolladores: el tamaño de ticket que les toca. */
+  /** Solo desarrolladores y revisores: el tamaño de ticket que les toca. */
   level: string | null;
   isDefault: boolean;
 }

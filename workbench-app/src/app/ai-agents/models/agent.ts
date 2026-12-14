@@ -7,6 +7,7 @@ export type AgentModule =
   | 'task-tickets'
   | 'task-developer'
   | 'task-reviewer'
+  | 'task-final'
   | 'auto-reply';
 
 export const MODULE_OPTIONS: readonly { value: AgentModule; label: string }[] = [
@@ -17,6 +18,7 @@ export const MODULE_OPTIONS: readonly { value: AgentModule; label: string }[] = 
   { value: 'task-tickets', label: 'Creador de tickets' },
   { value: 'task-developer', label: 'Desarrollador' },
   { value: 'task-reviewer', label: 'Revisor' },
+  { value: 'task-final', label: 'Revisor final' },
   { value: 'auto-reply', label: 'Respuestas automáticas' },
 ];
 
@@ -25,6 +27,7 @@ export const MODULE_ORDER: readonly AgentModule[] = [
   'task-tickets',
   'task-developer',
   'task-reviewer',
+  'task-final',
   'pr-review',
   'planner',
   'task-chat',
@@ -92,7 +95,7 @@ export interface Agent {
   avatar?: string | null;
   /** Esfuerzo con que trabaja; sin él, el del modelo. */
   effort?: AgentEffort | null;
-  /** Solo desarrolladores: el tamaño de ticket que les toca. */
+  /** Solo desarrolladores y revisores: el tamaño de ticket que les toca. */
   level?: AgentLevel | null;
   createdAt: string;
   updatedAt: string;
@@ -119,7 +122,11 @@ export const PLUGIN_MODULES: readonly AgentModule[] = [
   'task-tickets',
   'task-developer',
   'task-reviewer',
+  'task-final',
 ];
+
+/** Los módulos cuyos agentes pueden tomar solo tickets de un tamaño. */
+export const LEVEL_MODULES: readonly AgentModule[] = ['task-developer', 'task-reviewer'];
 
 /** Cómo se llama el agente en pantalla: su nombre para mostrar o, si no tiene, el técnico. */
 export function agentLabel(agent: Pick<Agent, 'name' | 'displayName'>): string {
@@ -128,8 +135,8 @@ export function agentLabel(agent: Pick<Agent, 'name' | 'displayName'>): string {
 
 /**
  * Herramientas que el backend permite a un agente de cada módulo (de solo lectura, salvo el
- * desarrollador de la ejecución de tareas, que edita archivos y tiene terminal, y el
- * revisor, que tiene terminal sin editar).
+ * desarrollador de la ejecución de tareas, que edita archivos y tiene terminal, y los
+ * revisores, que tienen terminal sin editar).
  * Espejo de `MODULE_TOOLS` en workbench-server; si el backend rechaza otra, devuelve un 400
  * con la lista real.
  */
@@ -144,4 +151,5 @@ export const MODULE_TOOLS: Record<AgentModule, readonly string[]> = {
   'task-tickets': ['Read', 'Grep', 'Glob', 'Bash(git log:*)', 'Bash(git show:*)', 'Bash(git diff:*)', 'Bash(git branch -r:*)', 'Bash(git ls-tree:*)', 'Bash(aws:*)'],
   'task-developer': ['Read', 'Grep', 'Glob', 'Edit', 'Write', 'Bash', 'Bash(aws:*)'],
   'task-reviewer': ['Read', 'Grep', 'Glob', 'Bash', 'Bash(aws:*)'],
+  'task-final': ['Read', 'Grep', 'Glob', 'Bash', 'Bash(aws:*)'],
 };

@@ -66,6 +66,17 @@ export interface TicketObjection {
   reason: string;
 }
 
+/** Cómo salió la verificación del proyecto (sus pruebas, su lint…) sobre el último desarrollo del ticket. */
+export interface TicketVerification {
+  /** El nombre con que el proyecto la llama. */
+  name: string;
+  ok: boolean;
+  /** El final de lo que imprimió. */
+  output: string;
+  /** Cuántas veces volvió el ticket al desarrollador porque fallaba. */
+  fixes: number;
+}
+
 /** Una instrucción para quien trabaje el ticket, del usuario o de Lucy: entra a su prompt la próxima vez. */
 export interface TicketNote {
   at: string;
@@ -95,6 +106,8 @@ export interface ExecutionTicket {
   feedback: string[] | null;
   /** Lo que el desarrollador no quiso corregir y por qué; ausente o `null` si no hay desacuerdo. */
   objection?: TicketObjection | null;
+  /** Ausente o `null` si el proyecto no tiene verificación o todavía no corrió. */
+  verification?: TicketVerification | null;
   /** Último commit de la rama antes de empezar el ticket. */
   startSha: string | null;
   /** Último commit tras desarrollarlo. */
@@ -203,11 +216,14 @@ export interface FinalReviewFinding {
 }
 
 /**
- * La revisión de toda la rama que el usuario pide cuando la ejecución terminó: un agente revisor compara el diff
- * completo con el plan, los criterios de los tickets y las recetas. Es un informe: no cambia nada por sí sola.
+ * La revisión de toda la rama: un agente compara el diff completo con el plan, los criterios de los tickets y las recetas.
+ * Corre sola antes de publicar si hay algo que una revisión por ticket no ve, y el usuario la puede pedir con la ejecución
+ * terminada. Es un informe: no cambia nada por sí sola.
  */
 export interface FinalReview {
   status: 'running' | 'done' | 'failed';
+  /** `true`: la lanzó la ejecución y, al terminar, se publica. Ausente = la pidió el usuario. */
+  automatic?: boolean;
   requestedAt: string;
   finishedAt: string | null;
   summary: string | null;
@@ -241,7 +257,7 @@ export interface ExecutionProps {
   /** `false`: al terminar solo sube la rama, sin abrir la PR (una prueba). Ausente = se abre. */
   openPullRequest?: boolean;
   error: string | null;
-  /** La revisión final pedida por el usuario; ausente si nunca se pidió. */
+  /** La última revisión final; ausente si nunca hubo. */
   finalReview?: FinalReview | null;
   /** Solo en una ejecución directa (sin plan); `null` o ausente en las que siguen un plan. */
   intake?: ExecutionIntake | null;

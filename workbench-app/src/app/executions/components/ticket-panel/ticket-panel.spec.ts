@@ -206,6 +206,21 @@ describe('TicketPanel', () => {
     );
   });
 
+  it('shows the verification that fails and how many times it went back, and nothing when it passes', async () => {
+    const verification = { name: 'check', ok: false, output: '1 test falló', fixes: 2 };
+    const text = async (value: typeof verification) => {
+      const ticket = { ...card.ticket, verification: value };
+      return ((await render({ card: { ...card, ticket } })).nativeElement as HTMLElement)
+        .textContent;
+    };
+
+    const failing = await text(verification);
+    expect(failing).toContain('La verificación «check» falla');
+    expect(failing).toContain('volvió 2 veces al desarrollador');
+    expect(failing).toContain('1 test falló');
+    expect(await text({ ...verification, ok: true })).not.toContain('La verificación');
+  });
+
   it('says nothing has happened yet when there is no activity', async () => {
     const fixture = await render({ card });
     click(fixture.nativeElement, 'Actividad');
