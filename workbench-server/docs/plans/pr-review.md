@@ -42,7 +42,7 @@ Por qué separarlos:
   Eso se queda en `pr-review`; `ai-agents` solo recibe un prompt y un directorio de trabajo.
 - Es la misma relación que `kanban` → `tasks`: el consumidor define su propio puerto
   (`AgentsGatewayPort`) y un único adaptador conoce al módulo vecino. Ver
-  [pendientes-hexagonal/01](../architecture/pendientes-hexagonal/01-kanban-acoplado-a-tasks.md).
+  `pendientes-hexagonal/01` (ya corregido y borrado).
 
 ```
 pr-review ──(AgentsGatewayPort)──► AgentsGatewayAdapter ──► AgentsService (ai-agents)

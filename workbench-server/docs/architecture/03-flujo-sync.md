@@ -1,5 +1,8 @@
 # 3. Flujo completo: `POST /tasks/sync`
 
+> Los nombres de este ejemplo son de la primera versión del módulo. Ver
+> [a qué corresponden hoy](./README.md#los-nombres-de-los-ejemplos).
+
 Esta es la ruta que trae los issues asignados al usuario desde Plane y los guarda/actualiza en la
 base de datos local. La seguimos archivo por archivo.
 

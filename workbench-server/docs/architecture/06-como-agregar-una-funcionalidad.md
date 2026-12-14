@@ -1,5 +1,8 @@
 # 6. Tutorial: agregar una funcionalidad nueva
 
+> Los nombres de este ejemplo son de la primera versión del módulo. Ver
+> [a qué corresponden hoy](./README.md#los-nombres-de-los-ejemplos).
+
 Vamos a agregar, paso a paso, un endpoint para crear un issue local a mano (no sincronizado desde
 Plane): `POST /tasks/projects/:projectId/issues`. Sirve como plantilla para cualquier funcionalidad
 nueva que agregues siguiendo el mismo patrón del proyecto.
@@ -107,13 +110,14 @@ saber si el issue se guarda en Postgres o en cualquier otro lado.
    interfaz del puerto (`domain/ports/`), y después implementalo en cada adaptador
    (`infrastructure/repositories/` o `infrastructure/adapters/`).
 3. **¿Es "orquestar varios pasos para cumplir una acción"?** → va en el caso de uso
-   (`domain/application/tasks.service.ts`, o un archivo nuevo si el caso de uso es grande).
+   (`application/*.service.ts`, uno por tema).
 4. **¿Es la forma del JSON de entrada/salida por HTTP?** → un DTO nuevo en `dto/`.
-5. **¿Es "cómo llega la request HTTP y a qué caso de uso se delega"?** → el controller
-   (`tasks.controller.ts`), llamando siempre a un método de `TasksService`, nunca a un puerto
-   directamente.
+5. **¿Es "cómo llega la request HTTP y a qué caso de uso se delega"?** → un controller
+   en `infrastructure/http/`, llamando siempre a un caso de uso, nunca a un puerto directamente.
 6. Si agregaste un puerto/adaptador nuevo (no solo un método a uno existente), registralo en
-   `tasks.module.ts` con `{ provide: MI_TOKEN, useClass: MiAdaptador }`.
+   el `*.module.ts` con `{ provide: MI_TOKEN, useClass: MiAdaptador }`.
+7. **¿Necesito algo de otro módulo?** → declará tu propio puerto e implementalo en
+   `infrastructure/adapters/*-gateway.adapter.ts`, llamando a la fachada del otro módulo.
 
 Por último, en **[07-reglas-y-errores-comunes.md](./07-reglas-y-errores-comunes.md)** hay una lista
 de errores reales que se cometieron mientras se armaba este proyecto — vale la pena leerla para no

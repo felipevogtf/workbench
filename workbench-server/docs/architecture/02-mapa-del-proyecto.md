@@ -7,46 +7,33 @@ qué representa cada carpeta:
 src/tasks/
 ├── domain/                          ← el "adentro" del hexágono
 │   ├── entities/                    ← reglas de negocio puras (sin async, sin infraestructura)
-│   │   ├── issue.entity.ts
-│   │   ├── issue.props.ts
-│   │   ├── project.entity.ts
-│   │   ├── project.props.ts
-│   │   ├── label.entity.ts
-│   │   ├── label.props.ts
-│   │   ├── state.entity.ts
-│   │   └── state.props.ts
+│   │   ├── issue.entity.ts, issue.props.ts
+│   │   └── … label, state, task-project
 │   ├── ports/                       ← interfaces: "qué necesito del mundo exterior"
-│   │   ├── issue-repository.port.ts
-│   │   ├── project-repository.port.ts
-│   │   ├── label-repository.port.ts
-│   │   ├── state-repository.port.ts
-│   │   └── task-source.port.ts
-│   └── application/                 ← casos de uso: orquestan los puertos
-│       └── tasks.service.ts
+│   │   ├── issue-repository.port.ts, label-repository.port.ts, …
+│   │   └── issue-source.port.ts, project-source.port.ts, ticket-source.port.ts
+│   └── *.ts                         ← funciones puras del dominio (group-description, label-colors)
+│
+├── application/                     ← casos de uso: orquestan los puertos
+│   ├── issues.service.ts, task-projects.service.ts, tasks-sync.service.ts, …
+│   └── tasks-facade.service.ts      ← la puerta pública: lo que ven los otros módulos
 │
 ├── infrastructure/                  ← el "afuera" del hexágono: implementaciones concretas
+│   ├── http/                        ← adaptadores de entrada: un controller por recurso
+│   ├── scheduling/                  ← adaptadores de entrada: relojes que llaman a un caso de uso
 │   ├── persistence/                 ← entidades de TypeORM (mapeo a tablas SQL)
-│   │   ├── issue.orm-entity.ts
-│   │   ├── project.orm-entity.ts
-│   │   ├── label.orm-entity.ts
-│   │   └── state.orm-entity.ts
 │   ├── repositories/                ← adaptadores que implementan los *-repository.port.ts
-│   │   ├── typeorm-issue.repository.ts
-│   │   ├── typeorm-project.repository.ts
-│   │   ├── typeorm-label.repository.ts
-│   │   └── typeorm-state.repository.ts
 │   ├── clients/                     ← "traductor crudo" del protocolo HTTP de Plane
-│   │   ├── plane-api.client.ts
-│   │   └── plane-api.types.ts
-│   └── adapters/                    ← adaptador que implementa task-source.port.ts
-│       └── plane-api.adapter.ts
+│   └── adapters/                    ← implementan los demás puertos (plane-api.adapter.ts)
 │
-├── dto/                              ← forma de los datos que salen por HTTP
-│   └── issue-response.dto.ts
-│
-├── tasks.controller.ts               ← adaptador de entrada (HTTP)
-└── tasks.module.ts                   ← "el enchufe": conecta puertos con adaptadores
+├── dto/                             ← forma de los datos que entran y salen por HTTP
+└── tasks.module.ts                  ← "el enchufe": conecta puertos con adaptadores
 ```
+
+Los demás módulos siguen la misma forma. Cuando uno necesita algo de otro, declara su propio puerto
+en `domain/ports/` y lo implementa en `infrastructure/adapters/*-gateway.adapter.ts`, que llama a la
+fachada o al servicio que el otro módulo exporta. `src/issue-transfer/` es un ejemplo corto: usa
+`tasks`, `time-tracking` y `kanban` sin que su caso de uso los conozca.
 
 ## Por qué está separado así
 
@@ -77,34 +64,30 @@ export interface IssueRepositoryPort {
   findByProjectId(projectId: string): Promise<Issue[]>;
   save(issue: Issue): Promise<void>;
   delete(id: string): Promise<void>;
-  nextLocalId(): Promise<number>;
+  // …
 }
 
 export const ISSUE_REPOSITORY_PORT = Symbol('ISSUE_REPOSITORY_PORT');
 ```
 
-Esto es un contrato: "quien quiera ser un repositorio de issues tiene que poder hacer estas 6
-cosas". No dice **cómo** — no menciona SQL, TypeORM, ni ningún detalle. El `TASK_SOURCE_PORT` de
-abajo es igual pero para "traer issues de una fuente externa" en vez de "persistirlos".
+Esto es un contrato: "quien quiera ser un repositorio de issues tiene que poder hacer estas
+cosas". No dice **cómo** — no menciona SQL, TypeORM, ni ningún detalle.
+`IssueSourcePort` es igual, pero para "traer issues de una fuente externa" en vez de "persistirlos".
 
 El `Symbol(...)` que ves al final de cada archivo de puertos se explica en detalle en
 **[05-inyeccion-de-dependencias.md](./05-inyeccion-de-dependencias.md)** — por ahora alcanza con
 saber que es un identificador único que usa NestJS para saber "cuando alguien pida
 `IssueRepositoryPort`, dale esta implementación concreta".
 
-### `domain/application/` — los casos de uso
+### `application/` — los casos de uso
 
-`TasksService` (`src/tasks/domain/application/tasks.service.ts`) es distinto a las entidades: **sí**
-hace `async/await`, **sí** llama a varios puertos en secuencia. Por ejemplo, `syncMyIssues()`:
+Los servicios de `src/tasks/application/` son distintos a las entidades: **sí** hacen `async/await`,
+**sí** llaman a varios puertos en secuencia. Por ejemplo, sincronizar las tareas de un proyecto
+(`IssuesService.syncByProject`): pide las tareas remotas al puerto de la fuente, mira en el
+repositorio cuáles ya existen y decide cuáles crear y cuáles actualizar.
 
-1. Le pide al `TaskSourcePort` los issues remotos.
-2. Para cada uno, usa `ProjectRepositoryPort` para asegurarse de que el proyecto ya exista
-   localmente (si no, lo crea).
-3. Usa `IssueRepositoryPort` para ver si el issue ya existe y decidir si actualizarlo o crearlo.
-
-Eso es "orquestación": ninguno de esos 3 pasos es una regla de negocio en sí misma (esas viven en
-las entidades), pero juntarlos en el orden correcto para cumplir "sincronizar mis issues" sí es
-trabajo de la capa de aplicación.
+Eso es "orquestación": ninguno de esos pasos es una regla de negocio en sí misma (esas viven en las
+entidades), pero juntarlos en el orden correcto sí es trabajo de la capa de aplicación.
 
 ### `infrastructure/` — todo lo que toca el mundo real
 
@@ -123,13 +106,13 @@ Todo lo que necesita hablar con Postgres, HTTP, o cualquier sistema externo vive
   (`plane-api.client.ts`) y los tipos que describen las respuestas tal cual las devuelve Plane
   (`plane-api.types.ts`, con nombres como `PlaneIssue`, con propiedades `snake_case` porque así las
   devuelve la API de Plane).
-- **`adapters/`**: implementan los puertos que no son de persistencia. `PlaneApiAdapter implements
-  TaskSourcePort` — usa el `PlaneApiClient` para traer datos de Plane y los traduce al lenguaje del
-  dominio (`RemoteIssueData`, sin ningún `snake_case` ni vocabulario de Plane).
+- **`adapters/`**: implementan los puertos que no son de persistencia. `PlaneApiAdapter` implementa
+  `IssueSourcePort` y los otros puertos de origen — usa el `PlaneApiClient` para traer datos de
+  Plane y los traduce al lenguaje del dominio (`RemoteIssueData`, sin ningún `snake_case` ni vocabulario de Plane).
 
-### `tasks.controller.ts` — la puerta de entrada HTTP
+### `infrastructure/http/` — la puerta de entrada HTTP
 
-Recibe requests HTTP y los traduce a llamadas al caso de uso (`TasksService`). No contiene lógica
+Cada controller recibe requests HTTP y los traduce a llamadas a un caso de uso. No contiene lógica
 de negocio, no habla directo con ningún repositorio — ese es justamente uno de los errores que se
 corrigió en este proyecto (ver
 **[07-reglas-y-errores-comunes.md](./07-reglas-y-errores-comunes.md)**).

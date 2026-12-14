@@ -62,7 +62,8 @@ libre de efectos secundarios (como las entidades) — hasta leer `tasks.service.
 que no.
 
 **Cómo se arregló:** se movió a `domain/application/tasks.service.ts`, en su propia subcarpeta,
-separada de `entities/` y `ports/`.
+separada de `entities/` y `ports/`. Más tarde pasó a `application/`, al lado de `domain/`: es como está
+hoy en todos los módulos.
 
 ## Regla 5 — Un módulo de NestJS tiene que registrar explícitamente todo lo que usa
 
@@ -107,4 +108,4 @@ importado desde ahí).
 - [ ] ¿Agregaste un controller o un service nuevo? → verificá que estén en `controllers`/`providers`
       del módulo, y que el módulo esté importado desde `AppModule`.
 - [ ] ¿Agregaste un puerto nuevo? → verificá que tenga su `Symbol` de inyección y que esté
-      registrado en `tasks.module.ts` con `useClass`.
+      registrado en el `*.module.ts` con `useClass`.

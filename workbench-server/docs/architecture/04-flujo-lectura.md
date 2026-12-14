@@ -1,5 +1,8 @@
 # 4. Flujo completo: `GET /tasks/projects/:projectId/issues`
 
+> Los nombres de este ejemplo son de la primera versión del módulo. Ver
+> [a qué corresponden hoy](./README.md#los-nombres-de-los-ejemplos).
+
 Este flujo es más corto que el de sync, y sirve para mostrar el patrón en su versión más simple: un
 endpoint de solo lectura.
 

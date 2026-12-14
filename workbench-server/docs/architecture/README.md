@@ -20,9 +20,24 @@ No hace falta leer todo de una — está ordenado como un camino:
    paso a paso para agregar algo nuevo siguiendo el mismo patrón.
 7. **[07-reglas-y-errores-comunes.md](./07-reglas-y-errores-comunes.md)** — Checklist de "esto sí,
    esto no", con errores reales que se cometieron en este proyecto y cómo se corrigieron.
-8. **[pendientes-hexagonal/](./pendientes-hexagonal/README.md)** — A diferencia de los puntos
-   anteriores, acá están los errores del mismo tipo que **todavía no se corrigieron**, uno por
-   archivo, con el plan de solución detallado.
+
+Las reglas vigentes, resumidas para trabajar, están en [`CLAUDE.md`](../../CLAUDE.md), junto con las
+desviaciones conocidas si hay alguna. Los límites entre capas y módulos los revisa ESLint
+(`eslint.config.mjs`).
+
+## Los nombres de los ejemplos
+
+Los capítulos 3 a 6 se escribieron con la primera versión del módulo `tasks`. La idea es la misma,
+pero el código creció y algunos nombres cambiaron:
+
+| En los ejemplos | Hoy |
+|---|---|
+| `TasksService` | Un servicio por tema en `src/tasks/application/`: `IssuesService`, `TaskProjectsService`, `TasksSyncService`… |
+| `domain/application/` | `application/`, al lado de `domain/` |
+| `TasksController` (`tasks.controller.ts`) | Un controller por recurso en `src/tasks/infrastructure/http/` |
+| `TaskSourcePort` | `IssueSourcePort`, `ProjectSourcePort` y `TicketSourcePort` |
+| `Project`, `ProjectRepositoryPort` | `TaskProject`, `TaskProjectRepositoryPort` (`projects` es ahora otro módulo) |
+| `POST /tasks/sync` | `POST /sync` |
 
 ## Resumen en un párrafo
 

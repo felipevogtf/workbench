@@ -1,5 +1,8 @@
 # 5. Cómo se conecta todo en runtime: inyección de dependencias
 
+> Los nombres de este ejemplo son de la primera versión del módulo. Ver
+> [a qué corresponden hoy](./README.md#los-nombres-de-los-ejemplos).
+
 Hasta acá vimos que `TasksService` depende de `IssueRepositoryPort` (una interfaz), no de
 `TypeOrmIssueRepository` (la clase concreta). Pero en algún lugar, cuando el programa realmente
 corre, alguien tiene que decidir "cuando `TasksService` pida un `IssueRepositoryPort`, dale una
