@@ -56,15 +56,18 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
     @media (min-width: 768px) {
       :host {
-        flex-direction: row;
+        flex-flow: row wrap;
         align-items: flex-end;
         justify-content: space-between;
       }
 
-      // Las acciones van en una sola fila, a la derecha del título (que es el que se acorta).
+      .header__text {
+        flex: 1 1 18rem;
+      }
+
+      // Las acciones van a la derecha del título, que se acorta hasta seguir siendo legible; si no caben, bajan de línea.
       .header__actions {
-        flex: none;
-        flex-wrap: nowrap;
+        flex: 0 1 auto;
         align-items: center;
       }
 
