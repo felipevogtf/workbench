@@ -79,7 +79,8 @@ modelo o esfuerzo para lo complejo.
 - El lugar **lo define el módulo, no se elige por agente**: así nadie le da terminal a un agente que corre junto a los tokens del servidor (`server.env`).
 - En la app: «Agentes locales» y «Agentes nube», cada uno con su estado. Los nube muestran además su horario y su última corrida.
 - Los nube usan lo que ya usa el planificador: los repos clonados en el servidor y `AgentRunnerPort`. Herramientas: las mismas de `planner`.
-- El adaptador del servidor (`claude-cli-agent-runner.adapter.ts`) pone `--max-budget-usd` (`AGENT_MAX_BUDGET_USD`, 10 por defecto) desde la fase 4.
+- El adaptador del servidor (`claude-cli-agent-runner.adapter.ts`) acepta `--max-budget-usd` desde la fase 4, pero **sin tope por ahora** (decisión 3): solo
+  se pone si se configura `AGENT_MAX_BUDGET_USD`.
 - **Límite:** un agente nube no corre pruebas ni ve dependencias instaladas. Lo que afirma es una hipótesis que Lucy comprueba después en el entorno.
 
 ## C. Directo a Lucy (4)
@@ -318,7 +319,8 @@ La fase 3 va antes del modo auto a propósito: sin verificación ni revisión fi
 
 - **Agentes locales y nube (8).** `LOCAL_MODULES` (en `ai-agents/domain/modules.ts`, con su espejo en la app) dice qué módulos corren en el PC: los de la
   ejecución de tareas. Los demás corren en el servidor. La página de Trabajadores los muestra en dos grupos. El estado de cada grupo, el horario y la última
-  corrida de los nube quedan para la fase 5; la última auditoría se ve en Propuestas. El adaptador de Claude del servidor pone `--max-budget-usd`.
+  corrida de los nube quedan para la fase 5; la última auditoría se ve en Propuestas. El adaptador de Claude del servidor pone `--max-budget-usd` solo si
+  se configura `AGENT_MAX_BUDGET_USD`: por ahora no hay tope.
 - **Propuestas (9), con una desviación:** la propuesta vive sola en la tabla `proposals` y **la tarea se crea al aceptarla**, no al proponerla. Así no hubo que
   filtrar un estado nuevo en cada listado de tareas (kanban, organizador, sync, ejecuciones). Al aceptar se elige el proyecto de tareas; la tarea es local, con
   el repositorio puesto y la evidencia en la descripción. Descartar exige motivo. La página es «Propuestas» (`/proposals`). **«Marcar Auto» queda para la

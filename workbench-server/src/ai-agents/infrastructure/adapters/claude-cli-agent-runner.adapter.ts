@@ -27,10 +27,10 @@ export class ClaudeCliAgentRunnerAdapter implements AgentRunnerPort {
       input.model || input.agent.model,
       '--append-system-prompt',
       input.agent.systemPrompt,
-      // Un tope por llamada: un agente que entra en un bucle no se lleva la cuota entera.
-      '--max-budget-usd',
-      String(maxBudgetUsd(this.config)),
     ];
+    // Un tope por llamada, solo si se configuró: un agente que entra en un bucle no se lleva la cuota entera.
+    const budget = maxBudgetUsd(this.config);
+    if (budget !== null) args.push('--max-budget-usd', String(budget));
     if (input.agent.allowedTools.length > 0) {
       args.push('--allowedTools', input.agent.allowedTools.join(','));
     }
