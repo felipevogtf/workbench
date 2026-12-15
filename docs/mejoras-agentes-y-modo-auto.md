@@ -1,6 +1,6 @@
 # Mejoras de los agentes, agentes nube y modo auto
 
-Propuesta conversada el 2026-12-14. **Construidas las fases 1 a 4; el resto es solo plan.**
+Propuesta conversada el 2026-12-14. **Construidas las fases 1 a 5; el resto es solo plan.**
 Decisiones tomadas el mismo día: ver el final.
 
 **Objetivo final:** que el workbench se mejore a sí mismo. Unos agentes encuentran problemas e ideas, tú eliges cuáles valen, y en los días que no
@@ -346,3 +346,17 @@ La fase 3 va antes del modo auto a propósito: sin verificación ni revisión fi
 5. **Nombres genéricos:** «Auditor» e «Ideas».
 6. **Los agentes crean tickets y tú marcas cuáles son Auto.** Se toman de a uno.
 7. **Sin tokens se espera; una ejecución fallida no se reintenta** y se pasa al siguiente ticket.
+
+### Fase 5 (construida)
+
+- Módulo `schedules` en servidor y app («Programador»): horarios por agente (auditor o ideas), proyectos, días, hora y zona horaria; un cron por
+  minuto los revisa. «Pausar todo», «Ejecutar ahora» (corre aunque esté pausado y no mueve la próxima) y un historial con costo, duración y resultado.
+- Tras una caída o una pausa corre **una sola vez** y planifica la siguiente desde ahora.
+- Agente «Ideas» (módulo `ideas`, nube): una sola pasada, hasta 5 ideas con problema, propuesta, beneficio, esfuerzo, riesgo y si ya existe algo parecido.
+  Sus propuestas llevan `source: ideas` y no entran solas al modo auto.
+- Probado en local: el cron la lanzó a la hora exacta (`trigger: schedule`), 2 min 17 s, US$1,06, 3 ideas; la pausa frenó un horario vencido y al
+  reanudar se puso al día una vez.
+
+Desvíos: Ideas no lee las ejecuciones recientes (el módulo `executions` no exporta nada todavía) ni tiene pasada que refute; «el primer domingo del mes»
+es la opción «solo la primera semana»; el historial son las `audit_runs` con agente, disparo y costo; en Trabajadores el grupo nube enlaza al Programador.
+Falta comprobar «Hecha cuando»: que el auditor corra solo una semana sin repetir tickets.

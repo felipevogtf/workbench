@@ -87,6 +87,7 @@
       "^@credentials/(.*)$": "<rootDir>/credentials/$1",
       "^@projects/(.*)$": "<rootDir>/projects/$1",
       "^@proposals/(.*)$": "<rootDir>/proposals/$1",
+      "^@schedules/(.*)$": "<rootDir>/schedules/$1",
       "^@organizer/(.*)$": "<rootDir>/organizer/$1",
       "^@auto-reply/(.*)$": "<rootDir>/auto-reply/$1",
       "^@executions/(.*)$": "<rootDir>/executions/$1",

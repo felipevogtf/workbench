@@ -98,7 +98,12 @@
           <section class="group" [attr.aria-labelledby]="'group-' + group.key">
             <header class="group__header">
               <h2 class="group__title" [id]="'group-' + group.key">{{ group.title }}</h2>
-              <p class="group__hint">{{ group.hint }}</p>
+              <p class="group__hint">
+                {{ group.hint }}
+                @if (group.key === 'cloud') {
+                  <a routerLink="/schedules">Sus horarios están en el Programador.</a>
+                }
+              </p>
             </header>
             <app-worker-table
               [agents]="group.agents"

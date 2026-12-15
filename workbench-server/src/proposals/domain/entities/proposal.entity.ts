@@ -51,6 +51,9 @@ export class Proposal {
   get runId() {
     return this.props.runId;
   }
+  get source() {
+    return this.props.source;
+  }
   get agentName() {
     return this.props.agentName;
   }

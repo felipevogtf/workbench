@@ -25,7 +25,8 @@
       "@executions/*": ["./src/app/executions/*"],
       "@organizer/*": ["./src/app/organizer/*"],
       "@projects/*": ["./src/app/projects/*"],
-      "@proposals/*": ["./src/app/proposals/*"]
+      "@proposals/*": ["./src/app/proposals/*"],
+      "@schedules/*": ["./src/app/schedules/*"]
     },
     "module": "preserve"
   },

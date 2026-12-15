@@ -13,6 +13,7 @@ import { ExecutionsModule } from '@executions/executions.module';
 import { CredentialsModule } from '@credentials/credentials.module';
 import { ProjectsModule } from '@projects/projects.module';
 import { ProposalsModule } from '@proposals/proposals.module';
+import { SchedulesModule } from '@schedules/schedules.module';
 import { IssueTransferModule } from '@issue-transfer/issue-transfer.module';
 import { OrganizerModule } from '@organizer/organizer.module';
 import { AutoReplyModule } from '@auto-reply/auto-reply.module';
@@ -34,6 +35,7 @@ import { AutoReplyModule } from '@auto-reply/auto-reply.module';
     CredentialsModule,
     ProjectsModule,
     ProposalsModule,
+    SchedulesModule,
   ],
   controllers: [AppController],
   providers: [AppService],

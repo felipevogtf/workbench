@@ -24,15 +24,17 @@ import { SegmentOption, SegmentedControl } from '@shared/ui/segmented-control/se
 import { Select, SelectOption } from '@shared/ui/select/select';
 import { Skeleton } from '@shared/ui/skeleton/skeleton';
 import { Textarea } from '@shared/ui/textarea/textarea';
-import { AuditsStore } from '../../data-access/audits.store';
+import { RunList } from '../../components/run-list/run-list';
+import { AuditsStore, runKey } from '../../data-access/audits.store';
 import { ProposalsStore } from '../../data-access/proposals.store';
 import {
-  AuditRun,
   EFFORT_LABELS,
   KIND_LABELS,
   Proposal,
+  ProposalSource,
   ProposalStatus,
   SEVERITY_LABELS,
+  SOURCE_LABELS,
   SEVERITY_TONES,
   byPriority,
   locationOf,
@@ -58,6 +60,7 @@ const RECENT_AUDITS = 5;
     EmptyState,
     FormField,
     PageHeader,
+    RunList,
     SegmentedControl,
     Select,
     Skeleton,
@@ -76,6 +79,7 @@ export class ProposalsPage {
   protected readonly severityLabels = SEVERITY_LABELS;
   protected readonly severityTones = SEVERITY_TONES;
   protected readonly effortLabels = EFFORT_LABELS;
+  protected readonly sourceLabels = SOURCE_LABELS;
   protected readonly locationOf = locationOf;
 
   /** Solo los proyectos con enlace al repositorio se pueden clonar en el servidor. */
@@ -92,12 +96,17 @@ export class ProposalsPage {
   );
   protected readonly repo = new FormControl('', { nonNullable: true });
   private readonly pickedRepo = toSignal(this.repo.valueChanges, { initialValue: '' });
-  protected readonly canAudit = computed(
-    () =>
+  /** Un agente no corre dos veces a la vez en el mismo proyecto. */
+  protected canStart(agent: ProposalSource): boolean {
+    return (
       !!this.pickedRepo() &&
-      !this.audits.runningRepos().has(this.pickedRepo()) &&
-      this.audits.starting() === null,
-  );
+      !this.audits.runningKeys().has(runKey(agent, this.pickedRepo())) &&
+      this.audits.starting() === null
+    );
+  }
+  protected startingAgent(agent: ProposalSource): boolean {
+    return this.audits.starting() === runKey(agent, this.pickedRepo());
+  }
   protected readonly recentAudits = computed(() => this.audits.audits().slice(0, RECENT_AUDITS));
 
   protected readonly status = signal<ProposalStatus>('proposed');
@@ -153,8 +162,8 @@ export class ProposalsPage {
     this.status.set(value as ProposalStatus);
   }
 
-  protected async audit(): Promise<void> {
-    if (this.canAudit()) await this.audits.start(this.repo.value);
+  protected async start(agent: ProposalSource): Promise<void> {
+    if (this.canStart(agent)) await this.audits.start(this.repo.value, agent);
   }
 
   protected openAccept(proposal: Proposal): void {
@@ -192,16 +201,6 @@ export class ProposalsPage {
       await this.store.discard(proposal, this.reason.value.trim());
       this.discarding.set(null);
     });
-  }
-
-  protected auditSummary(run: AuditRun): string {
-    if (run.status === 'running') return 'Auditando…';
-    if (run.status === 'failed') return run.error ?? 'Falló.';
-    if (run.found === 0) return 'No encontró nada que valga un ticket.';
-    const found = run.found === 1 ? '1 hallazgo' : `${run.found} hallazgos`;
-    const kept = run.kept === 1 ? '1 resistió la revisión' : `${run.kept} resistieron la revisión`;
-    const created = run.created === 1 ? '1 propuesta nueva' : `${run.created} propuestas nuevas`;
-    return `${found}, ${kept}, ${created}.`;
   }
 
   private async run(action: () => Promise<void>): Promise<void> {

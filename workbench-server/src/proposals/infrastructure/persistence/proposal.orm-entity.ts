@@ -9,6 +9,9 @@ export class ProposalOrmEntity {
   @Column({ type: 'uuid', nullable: true })
   run_id!: string | null;
 
+  @Column({ type: 'varchar', default: 'auditor' })
+  source!: string;
+
   @Column({ type: 'varchar' })
   agent_name!: string;
 

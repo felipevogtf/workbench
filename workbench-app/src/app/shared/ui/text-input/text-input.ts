@@ -48,7 +48,9 @@ import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 })
 export class TextInput implements ControlValueAccessor {
   readonly inputId = input.required<string>();
-  readonly type = input<'text' | 'search' | 'url' | 'date' | 'number' | 'password'>('text');
+  readonly type = input<'text' | 'search' | 'url' | 'date' | 'time' | 'number' | 'password'>(
+    'text',
+  );
   /** Solo para los tipos `number` y `date`. */
   readonly min = input<string | number | null>(null);
   readonly step = input<string | number | null>(null);

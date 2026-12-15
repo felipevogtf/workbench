@@ -8,6 +8,7 @@ import {
 import { AGENT_PROVIDERS } from '@ai-agents/domain/providers';
 import { ISSUE_PRIORITIES } from '@tasks/domain/entities/issue.entity';
 import { LABEL_COLORS } from '@tasks/domain/label-colors';
+import { SCHEDULE_TARGETS } from '@schedules/domain/entities/schedule.entity';
 
 /**
  * El front repite a mano algunas constantes del backend (paleta, herramientas por módulo, prioridades…).
@@ -71,6 +72,14 @@ describeIfFront('front ↔ back contract', () => {
     ]);
     expect(quoted(declaration(source, 'export const LOCAL_MODULES'))).toEqual([
       ...LOCAL_MODULES,
+    ]);
+  });
+
+  it('knows the same schedule targets', () => {
+    const source = frontFile('schedules/models/schedule.ts');
+
+    expect(quoted(declaration(source, 'export type ScheduleTarget'))).toEqual([
+      ...SCHEDULE_TARGETS,
     ]);
   });
 

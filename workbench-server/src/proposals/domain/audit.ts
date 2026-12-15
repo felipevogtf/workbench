@@ -305,16 +305,26 @@ export function issueDescriptionOf(proposal: Proposal): string {
   const where = proposal.file
     ? `\`${proposal.file}${proposal.line ? `:${proposal.line}` : ''}\``
     : null;
+  // Una idea no tiene evidencia de un error sino un problema, y no se comprueba: se mide si funcionó.
+  const idea = proposal.source === 'ideas';
   return [
     proposal.description,
     '',
-    `**Tipo:** ${KIND_LABEL[proposal.kind]} · **Gravedad:** ${SEVERITY_LABEL[proposal.severity]}${where ? ` · **Dónde:** ${where}` : ''}`,
+    `**Tipo:** ${KIND_LABEL[proposal.kind]} · **${idea ? 'Prioridad' : 'Gravedad'}:** ${SEVERITY_LABEL[proposal.severity]}${where ? ` · **Dónde:** ${where}` : ''}`,
     '',
-    '**Evidencia**',
+    idea ? '**Problema**' : '**Evidencia**',
     proposal.evidence,
-    ...(proposal.verify ? ['', '**Cómo comprobarlo**', proposal.verify] : []),
+    ...(proposal.verify
+      ? [
+          '',
+          idea ? '**Cómo saber que funcionó**' : '**Cómo comprobarlo**',
+          proposal.verify,
+        ]
+      : []),
     '',
-    `_Lo propuso ${proposal.agentName}${proposal.commit ? ` al revisar el commit ${proposal.commit.slice(0, 8)}` : ''}. Compruébalo antes de darlo por cierto._`,
+    idea
+      ? `_La propuso ${proposal.agentName}. Las medianas o grandes conviene planificarlas antes de ejecutarlas._`
+      : `_Lo propuso ${proposal.agentName}${proposal.commit ? ` al revisar el commit ${proposal.commit.slice(0, 8)}` : ''}. Compruébalo antes de darlo por cierto._`,
   ]
     .join('\n')
     .trim();

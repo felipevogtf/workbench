@@ -1,6 +1,10 @@
 import { AuditRun } from '@proposals/domain/entities/audit-run.entity';
 import { Proposal } from '@proposals/domain/entities/proposal.entity';
-import { AuditRunRepositoryPort } from '@proposals/domain/ports/audit-run-repository.port';
+import { ProposalSource } from '@proposals/domain/entities/proposal.props';
+import {
+  AuditRunFilter,
+  AuditRunRepositoryPort,
+} from '@proposals/domain/ports/audit-run-repository.port';
 import {
   AuditWorkspace,
   AuditWorkspacePort,
@@ -55,18 +59,24 @@ export class InMemoryProposals implements ProposalRepositoryPort {
 export class InMemoryAuditRuns implements AuditRunRepositoryPort {
   readonly items: AuditRun[] = [];
 
-  findRecent(repo: string | null, limit: number): Promise<AuditRun[]> {
+  findRecent(filter: AuditRunFilter, limit: number): Promise<AuditRun[]> {
     return Promise.resolve(
       [...this.items]
-        .filter((run) => !repo || run.repo === repo)
+        .filter(
+          (run) =>
+            (!filter.repo || run.repo === filter.repo) &&
+            (!filter.agent || run.agent === filter.agent),
+        )
         .sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime())
         .slice(0, limit),
     );
   }
-  findRunning(repo: string): Promise<AuditRun | null> {
+  findRunning(repo: string, agent: ProposalSource): Promise<AuditRun | null> {
     return Promise.resolve(
-      this.items.find((run) => run.repo === repo && run.status === 'running') ??
-        null,
+      this.items.find(
+        (run) =>
+          run.repo === repo && run.agent === agent && run.status === 'running',
+      ) ?? null,
     );
   }
   findAllRunning(): Promise<AuditRun[]> {
@@ -106,17 +116,23 @@ export class FakeWorkspace implements AuditWorkspacePort {
   }
 }
 
-/** Contesta en orden lo que se le dé; anota los prompts. */
+/** Contesta en orden lo que se le dé; anota los prompts y a qué agente se le pidió. Cada llamada cuesta 0,5. */
 export class FakeAuditor implements AuditorAgentPort {
   readonly prompts: string[] = [];
+  readonly agents: ProposalSource[] = [];
   replies: (string | Error)[] = [];
 
-  run(data: { prompt: string }): Promise<AuditorReply> {
+  run(data: { agent: ProposalSource; prompt: string }): Promise<AuditorReply> {
     this.prompts.push(data.prompt);
+    this.agents.push(data.agent);
     const next = this.replies.shift() ?? '{"findings":[]}';
     return next instanceof Error
       ? Promise.reject(next)
-      : Promise.resolve({ output: next, agentName: 'Auditor' });
+      : Promise.resolve({
+          output: next,
+          agentName: data.agent === 'ideas' ? 'Ideas' : 'Auditor',
+          costUsd: 0.5,
+        });
   }
 }
 

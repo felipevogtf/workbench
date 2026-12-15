@@ -9,6 +9,12 @@ export class AuditRunOrmEntity {
   @Column({ type: 'varchar' })
   repo!: string;
 
+  @Column({ type: 'varchar', default: 'auditor' })
+  agent!: string;
+
+  @Column({ type: 'varchar', default: 'manual' })
+  trigger!: string;
+
   @Column({ type: 'varchar' })
   status!: string;
 
@@ -29,6 +35,9 @@ export class AuditRunOrmEntity {
 
   @Column({ type: 'integer', default: 0 })
   created!: number;
+
+  @Column({ type: 'double precision', default: 0 })
+  cost_usd!: number;
 
   @Column({ type: 'varchar', nullable: true })
   agent_name!: string | null;

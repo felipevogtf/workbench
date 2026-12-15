@@ -27,43 +27,12 @@
   }
 }
 
-.runs,
 .proposals {
   display: grid;
-  gap: var(--space-2);
-  margin: 0;
+  gap: var(--space-3);
+  margin: var(--space-3) 0 0;
   padding: 0;
   list-style: none;
-}
-
-.run {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  font-size: 0.875rem;
-}
-
-.run__repo {
-  font-weight: 600;
-}
-
-.run__area {
-  font-size: 0.8125rem;
-}
-
-.run__summary {
-  flex: 1 1 240px;
-  color: var(--text-color);
-}
-
-.run__when {
-  color: var(--text-color);
-}
-
-.proposals {
-  gap: var(--space-3);
-  margin-top: var(--space-3);
 }
 
 .proposal {

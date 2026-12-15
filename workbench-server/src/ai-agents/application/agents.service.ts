@@ -65,6 +65,8 @@ export interface AgentRunResult {
   agentId: string;
   agentName: string;
   model: string;
+  /** Lo que costó la llamada a precio de lista, en dólares; 0 si el CLI no lo informó. */
+  costUsd: number;
 }
 
 /** Lo que se le cuenta a un agente del servidor que puede consultar AWS. */
@@ -168,6 +170,7 @@ export class AgentsService {
 
     // Lo que gastó la llamada se guarda aunque ésta falle; si no se puede guardar, la llamada sigue igual.
     const saving: Promise<void>[] = [];
+    let costUsd = 0;
     try {
       const output = await this.runner.run({
         agent,
@@ -178,6 +181,7 @@ export class AgentsService {
         model,
         timeoutMs: data.timeoutMs,
         onUsage: (usage) => {
+          costUsd += usage.costUsd;
           saving.push(
             this.calls
               .save({
@@ -197,7 +201,13 @@ export class AgentsService {
           );
         },
       });
-      return { output, agentId: agent.id, agentName: agent.name, model };
+      return {
+        output,
+        agentId: agent.id,
+        agentName: agent.name,
+        model,
+        costUsd,
+      };
     } finally {
       await Promise.all(saving);
     }

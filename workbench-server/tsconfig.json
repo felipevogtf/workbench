@@ -24,6 +24,7 @@
       "@credentials/*": ["./src/credentials/*"],
       "@projects/*": ["./src/projects/*"],
       "@proposals/*": ["./src/proposals/*"],
+      "@schedules/*": ["./src/schedules/*"],
       "@organizer/*": ["./src/organizer/*"],
       "@auto-reply/*": ["./src/auto-reply/*"],
       "@executions/*": ["./src/executions/*"],

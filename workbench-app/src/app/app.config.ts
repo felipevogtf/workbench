@@ -9,6 +9,7 @@ import { KANBAN_NAV } from '@kanban/kanban.nav';
 import { ORGANIZER_NAV } from '@organizer/organizer.nav';
 import { PROJECTS_NAV } from '@projects/projects.nav';
 import { PROPOSALS_NAV } from '@proposals/proposals.nav';
+import { SCHEDULES_NAV } from '@schedules/schedules.nav';
 import { PR_REVIEW_NAV } from '@pr-review/pr-review.nav';
 import { EXECUTIONS_NAV } from '@executions/executions.nav';
 import { CREDENTIALS_NAV } from '@credentials/credentials.nav';
@@ -26,6 +27,7 @@ export const appConfig: ApplicationConfig = {
     provideNavItem(ORGANIZER_NAV),
     provideNavItem(PROJECTS_NAV),
     provideNavItem(PROPOSALS_NAV),
+    provideNavItem(SCHEDULES_NAV),
     provideNavItem(PR_REVIEW_NAV),
     provideNavItem(EXECUTIONS_NAV),
     provideNavItem(CREDENTIALS_NAV),

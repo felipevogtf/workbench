@@ -1,11 +1,16 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { FindOptionsWhere, Repository } from 'typeorm';
 import {
   AuditRun,
   AuditRunStatus,
+  AuditRunTrigger,
 } from '@proposals/domain/entities/audit-run.entity';
-import { AuditRunRepositoryPort } from '@proposals/domain/ports/audit-run-repository.port';
+import { ProposalSource } from '@proposals/domain/entities/proposal.props';
+import {
+  AuditRunFilter,
+  AuditRunRepositoryPort,
+} from '@proposals/domain/ports/audit-run-repository.port';
 import { AuditRunOrmEntity } from '@proposals/infrastructure/persistence/audit-run.orm-entity';
 
 @Injectable()
@@ -15,18 +20,24 @@ export class TypeOrmAuditRunRepository implements AuditRunRepositoryPort {
     private readonly repository: Repository<AuditRunOrmEntity>,
   ) {}
 
-  async findRecent(repo: string | null, limit: number): Promise<AuditRun[]> {
+  async findRecent(filter: AuditRunFilter, limit: number): Promise<AuditRun[]> {
+    const where: FindOptionsWhere<AuditRunOrmEntity> = {};
+    if (filter.repo) where.repo = filter.repo;
+    if (filter.agent) where.agent = filter.agent;
     const rows = await this.repository.find({
-      where: repo ? { repo } : {},
+      where,
       order: { started_at: 'DESC' },
       take: limit,
     });
     return rows.map((row) => this.toDomain(row));
   }
 
-  async findRunning(repo: string): Promise<AuditRun | null> {
+  async findRunning(
+    repo: string,
+    agent: ProposalSource,
+  ): Promise<AuditRun | null> {
     const row = await this.repository.findOne({
-      where: { repo, status: 'running' },
+      where: { repo, agent, status: 'running' },
     });
     return row ? this.toDomain(row) : null;
   }
@@ -40,6 +51,8 @@ export class TypeOrmAuditRunRepository implements AuditRunRepositoryPort {
     await this.repository.save({
       id: run.id,
       repo: run.repo,
+      agent: run.agent,
+      trigger: run.trigger,
       status: run.status,
       area: run.area,
       from_commit: run.fromCommit,
@@ -47,6 +60,7 @@ export class TypeOrmAuditRunRepository implements AuditRunRepositoryPort {
       found: run.found,
       kept: run.kept,
       created: run.created,
+      cost_usd: run.costUsd,
       agent_name: run.agentName,
       error: run.error,
       started_at: run.startedAt,
@@ -58,6 +72,8 @@ export class TypeOrmAuditRunRepository implements AuditRunRepositoryPort {
     return AuditRun.reconstruct({
       id: row.id,
       repo: row.repo,
+      agent: row.agent as ProposalSource,
+      trigger: row.trigger as AuditRunTrigger,
       status: row.status as AuditRunStatus,
       area: row.area,
       fromCommit: row.from_commit,
@@ -65,6 +81,7 @@ export class TypeOrmAuditRunRepository implements AuditRunRepositoryPort {
       found: row.found,
       kept: row.kept,
       created: row.created,
+      costUsd: Number(row.cost_usd),
       agentName: row.agent_name,
       error: row.error,
       startedAt: row.started_at,

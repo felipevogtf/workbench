@@ -9,7 +9,8 @@ export type AgentModule =
   | 'task-reviewer'
   | 'task-final'
   | 'auto-reply'
-  | 'auditor';
+  | 'auditor'
+  | 'ideas';
 
 export const MODULE_OPTIONS: readonly { value: AgentModule; label: string }[] = [
   { value: 'pr-review', label: 'Revisión de PRs' },
@@ -22,6 +23,7 @@ export const MODULE_OPTIONS: readonly { value: AgentModule; label: string }[] = 
   { value: 'task-final', label: 'Revisor final' },
   { value: 'auto-reply', label: 'Respuestas automáticas' },
   { value: 'auditor', label: 'Auditor' },
+  { value: 'ideas', label: 'Ideas' },
 ];
 
 /** El orden en que se listan los trabajadores: primero los de la ejecución de tareas. */
@@ -36,6 +38,7 @@ export const MODULE_ORDER: readonly AgentModule[] = [
   'chat',
   'auto-reply',
   'auditor',
+  'ideas',
 ];
 
 export function moduleLabel(module: AgentModule): string {
@@ -166,6 +169,7 @@ export const MODULE_TOOLS: Record<AgentModule, readonly string[]> = {
   chat: ['Read', 'Grep', 'Glob', 'Bash(git diff:*)', 'Bash(git log:*)', 'Bash(git show:*)'],
   'auto-reply': ['Read'],
   auditor: ['Read', 'Grep', 'Glob', 'Bash(git diff:*)', 'Bash(git log:*)', 'Bash(git show:*)'],
+  ideas: ['Read', 'Grep', 'Glob', 'Bash(git log:*)', 'Bash(git show:*)'],
   // prettier-ignore
   'task-tickets': ['Read', 'Grep', 'Glob', 'Bash(git log:*)', 'Bash(git show:*)', 'Bash(git diff:*)', 'Bash(git branch -r:*)', 'Bash(git ls-tree:*)', 'Bash(aws:*)'],
   'task-developer': ['Read', 'Grep', 'Glob', 'Edit', 'Write', 'Bash', 'Bash(aws:*)'],

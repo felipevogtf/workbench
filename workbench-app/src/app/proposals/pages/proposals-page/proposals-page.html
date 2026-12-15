@@ -1,22 +1,24 @@
 <div class="page">
   <app-page-header
     heading="Propuestas"
-    subtitle="Los tickets que proponen los agentes. No se mezclan con tus tareas hasta que los aceptas; si descartas uno, di por qué: el auditor lo lee para no repetirlo."
+    subtitle="Los tickets que proponen los agentes. No se mezclan con tus tareas hasta que los aceptas; si descartas uno, di por qué: lo leen para no repetirlo."
   />
 
   <section class="audit" aria-labelledby="audit-title">
-    <h2 id="audit-title" class="section-title">Auditor</h2>
+    <h2 id="audit-title" class="section-title">Auditor e ideas</h2>
     <p class="hint">
-      Revisa un proyecto en el servidor sin cambiar nada: primero lo que cambió desde la auditoría
-      anterior y después una parte del código por turno. Cada hallazgo pasa por una segunda revisión
-      que intenta refutarlo, y como mucho deja 10.
+      Corren en el servidor y no cambian nada. El auditor busca problemas: primero lo que cambió
+      desde la auditoría anterior y después una parte del código por turno; cada hallazgo pasa por
+      una segunda revisión que intenta refutarlo, y como mucho deja 10. Ideas lee el código y los
+      documentos y propone hasta 5 mejoras o funciones nuevas. Para que corran solos, usa el
+      Programador.
     </p>
     @if (projectOptions().length === 0) {
       <p class="hint">
         Para auditar, el proyecto necesita el enlace a su repositorio (Automatización → Proyectos).
       </p>
     } @else {
-      <form class="audit__form" (submit)="$event.preventDefault(); audit()">
+      <form class="audit__form" (submit)="$event.preventDefault(); start('auditor')">
         <app-form-field label="Proyecto" for="audit-repo">
           <app-select
             inputId="audit-repo"
@@ -28,37 +30,26 @@
         <button
           app-button
           type="submit"
-          [disabled]="!canAudit()"
-          [loading]="audits.starting() !== null"
+          [disabled]="!canStart('auditor')"
+          [loading]="startingAgent('auditor')"
         >
           Auditar
+        </button>
+        <button
+          app-button
+          variant="secondary"
+          type="button"
+          [disabled]="!canStart('ideas')"
+          [loading]="startingAgent('ideas')"
+          (click)="start('ideas')"
+        >
+          Pedir ideas
         </button>
       </form>
     }
 
     @if (recentAudits().length > 0) {
-      <ul class="runs" aria-label="Auditorías recientes">
-        @for (run of recentAudits(); track run.id) {
-          <li class="run">
-            <app-badge
-              [tone]="
-                run.status === 'failed' ? 'danger' : run.status === 'done' ? 'success' : 'info'
-              "
-              [loading]="run.status === 'running'"
-            >
-              {{
-                run.status === 'running' ? 'En marcha' : run.status === 'done' ? 'Lista' : 'Falló'
-              }}
-            </app-badge>
-            <span class="run__repo">{{ run.repo }}</span>
-            @if (run.area) {
-              <code class="run__area">{{ run.area }}</code>
-            }
-            <span class="run__summary">{{ auditSummary(run) }}</span>
-            <span class="run__when">{{ run.startedAt | timeAgo }}</span>
-          </li>
-        }
-      </ul>
+      <app-run-list [runs]="recentAudits()" />
     }
   </section>
 
@@ -113,6 +104,7 @@
                 {{ severityLabels[proposal.severity] }}
               </app-badge>
               <app-badge>{{ kindLabels[proposal.kind] }}</app-badge>
+              <app-badge>{{ sourceLabels[proposal.source] }}</app-badge>
               <app-badge>{{ effortLabels[proposal.effort] }}</app-badge>
             </div>
             <h3 class="proposal__title">{{ proposal.title }}</h3>
@@ -125,10 +117,23 @@
             </p>
             <p class="proposal__description">{{ proposal.description }}</p>
             <details class="proposal__details">
-              <summary>Evidencia y cómo comprobarlo</summary>
+              <summary>
+                {{
+                  proposal.source === 'ideas'
+                    ? 'Problema y cómo medirla'
+                    : 'Evidencia y cómo comprobarlo'
+                }}
+              </summary>
               <pre class="proposal__evidence">{{ proposal.evidence }}</pre>
               @if (proposal.verify) {
-                <p><strong>Cómo comprobarlo:</strong> {{ proposal.verify }}</p>
+                <p>
+                  <strong
+                    >{{
+                      proposal.source === 'ideas' ? 'Cómo saber que funcionó' : 'Cómo comprobarlo'
+                    }}:</strong
+                  >
+                  {{ proposal.verify }}
+                </p>
               }
             </details>
             @switch (proposal.status) {

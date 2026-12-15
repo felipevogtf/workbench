@@ -1,6 +1,6 @@
 import { AuditRun } from '@proposals/domain/entities/audit-run.entity';
 import { Proposal } from '@proposals/domain/entities/proposal.entity';
-import { AuditorService } from './auditor.service';
+import { ProposalRunsService } from './proposal-runs.service';
 import {
   FakeAuditor,
   FakeProjects,
@@ -31,13 +31,13 @@ const verdicts = (...keep: boolean[]) =>
     })),
   });
 
-describe('AuditorService', () => {
+describe('ProposalRunsService', () => {
   let runs: InMemoryAuditRuns;
   let proposals: InMemoryProposals;
   let projects: FakeProjects;
   let workspace: FakeWorkspace;
   let auditor: FakeAuditor;
-  let service: AuditorService;
+  let service: ProposalRunsService;
 
   beforeEach(() => {
     runs = new InMemoryAuditRuns();
@@ -45,7 +45,13 @@ describe('AuditorService', () => {
     projects = new FakeProjects();
     workspace = new FakeWorkspace();
     auditor = new FakeAuditor();
-    service = new AuditorService(runs, proposals, projects, workspace, auditor);
+    service = new ProposalRunsService(
+      runs,
+      proposals,
+      projects,
+      workspace,
+      auditor,
+    );
   });
 
   async function audit() {
@@ -80,6 +86,9 @@ describe('AuditorService', () => {
       area: 'server/src/a',
       commit: 'c2c2c2c2',
       agentName: 'Auditor',
+      costUsd: 1,
+      agent: 'auditor',
+      trigger: 'manual',
     });
     const [proposal] = await proposals.find({});
     expect(proposal).toMatchObject({
@@ -88,6 +97,7 @@ describe('AuditorService', () => {
       repo: 'acme/web',
       runId: run.id,
       commit: 'c2c2c2c2',
+      source: 'auditor',
       agentName: 'Auditor',
     });
     expect(auditor.prompts[1]).toContain('intentar\nrefutarlos');
@@ -111,6 +121,7 @@ describe('AuditorService', () => {
       severity: 'low',
       effort: 'small',
       runId: null,
+      source: 'auditor',
       agentName: 'Auditor',
       repo: 'acme/web',
       commit: null,
@@ -214,7 +225,82 @@ describe('AuditorService', () => {
     await expect(service.start('acme/web')).rejects.toMatchObject({
       kind: 'conflict',
     });
+    // Otro agente sí puede correr a la vez en el mismo repositorio.
+    auditor.replies.unshift('{"ideas":[]}');
+    const ideas = await service.start('acme/web', 'ideas');
     await service.settled(first.id);
+    await service.settled(ideas.id);
+  });
+
+  describe('the ideas agent', () => {
+    const idea = (title: string, extra: Record<string, unknown> = {}) => ({
+      kind: 'feature',
+      priority: 'high',
+      effort: 'medium',
+      title,
+      problem: 'Las auditorías se lanzan a mano',
+      proposal: 'Un horario',
+      benefit: 'Corre sola',
+      risk: 'Gasta cuota',
+      similar: 'nada',
+      measure: 'Corre una semana sola',
+      file: null,
+      ...extra,
+    });
+
+    it('proposes its ideas in one pass, launched by the scheduler, without repeating them', async () => {
+      auditor.replies = [
+        JSON.stringify({ ideas: [idea('Programar auditorías')] }),
+        JSON.stringify({
+          ideas: [idea('Programar  auditorías'), idea('Otra')],
+        }),
+      ];
+
+      const run = await service.start('acme/web', 'ideas', 'schedule');
+      await service.settled(run.id);
+
+      expect(run).toMatchObject({
+        status: 'done',
+        agent: 'ideas',
+        trigger: 'schedule',
+        area: null,
+        found: 1,
+        kept: 1,
+        created: 1,
+        costUsd: 0.5,
+        agentName: 'Ideas',
+      });
+      expect(auditor.agents).toEqual(['ideas']);
+      expect(auditor.prompts[0]).toContain(
+        'Propones mejoras y funciones nuevas',
+      );
+      const [proposal] = await proposals.find({});
+      expect(proposal).toMatchObject({
+        source: 'ideas',
+        kind: 'feature',
+        severity: 'high',
+        evidence: 'Las auditorías se lanzan a mano',
+        verify: 'Corre una semana sola',
+      });
+      expect(proposal.description).toContain('**Beneficio:** Corre sola');
+
+      const second = await service.start('acme/web', 'ideas');
+      await service.settled(second.id);
+      expect(second).toMatchObject({ found: 2, created: 1 });
+    });
+
+    it('does not count its runs as audits when choosing the next part', async () => {
+      auditor.replies = ['{"ideas":[]}', findings()];
+      const ideas = await service.start('acme/web', 'ideas');
+      await service.settled(ideas.id);
+
+      const audit = await service.start('acme/web');
+      await service.settled(audit.id);
+
+      expect(audit.area).toBe('server/src/a');
+      expect(audit.fromCommit).toBeNull();
+      expect(auditor.prompts[1]).not.toContain('desde la auditoría anterior');
+    });
   });
 
   it('marks as failed the audits a restart left running', async () => {

@@ -22,6 +22,7 @@ const MODULES = {
   kanban: ['tasks'],
   organizer: ['ai-agents', 'executions', 'projects', 'tasks'],
   proposals: ['projects', 'tasks'],
+  schedules: ['projects', 'proposals'],
 };
 
 /** Salir de la carpeta del módulo con `../` esquivaría los límites de abajo: entre módulos se usan los alias. */

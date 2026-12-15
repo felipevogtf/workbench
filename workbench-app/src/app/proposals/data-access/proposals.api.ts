@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { API_BASE_URL } from '@core/api/api-base-url.token';
-import { AuditRun, Proposal } from '../models/proposal';
+import { AuditRun, Proposal, ProposalSource } from '../models/proposal';
 
 @Injectable({ providedIn: 'root' })
 export class ProposalsApi {
@@ -26,8 +26,8 @@ export class ProposalsApi {
     return this.http.get<AuditRun[]>(`${this.base}/audits`);
   }
 
-  /** Empieza una auditoría; responde enseguida y sigue en el servidor. */
-  audit(repo: string): Observable<AuditRun> {
-    return this.http.post<AuditRun>(`${this.base}/audits`, { repo });
+  /** Empieza una corrida del auditor o del de ideas; responde enseguida y sigue en el servidor. */
+  audit(repo: string, agent: ProposalSource): Observable<AuditRun> {
+    return this.http.post<AuditRun>(`${this.base}/audits`, { repo, agent });
   }
 }

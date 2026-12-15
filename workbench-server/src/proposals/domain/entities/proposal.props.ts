@@ -15,6 +15,10 @@ export type ProposalSeverity = (typeof PROPOSAL_SEVERITIES)[number];
 export const PROPOSAL_EFFORTS = ['small', 'medium', 'large'] as const;
 export type ProposalEffort = (typeof PROPOSAL_EFFORTS)[number];
 
+/** Qué agente la propuso: el auditor busca lo que está mal; el de ideas, lo que podría valer la pena. */
+export const PROPOSAL_SOURCES = ['auditor', 'ideas'] as const;
+export type ProposalSource = (typeof PROPOSAL_SOURCES)[number];
+
 /** `proposed` espera que el usuario decida; `accepted` ya es una tarea; `discarded` no se hará, con su motivo. */
 export const PROPOSAL_STATUSES = ['proposed', 'accepted', 'discarded'] as const;
 export type ProposalStatus = (typeof PROPOSAL_STATUSES)[number];
@@ -27,6 +31,8 @@ export interface ProposalProps {
   id: string;
   /** La auditoría que la encontró. */
   runId: string | null;
+  /** El agente que la propuso. */
+  source: ProposalSource;
   /** El nombre del agente que la propuso, tal como se ve (Auditor). */
   agentName: string;
   /** `organización/repo`. */

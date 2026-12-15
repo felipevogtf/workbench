@@ -1,23 +1,33 @@
 import { DomainError } from '@core/domain/domain.error';
+import { ProposalSource } from './proposal.props';
 
 export type AuditRunStatus = 'running' | 'done' | 'failed';
+/** Quién la lanzó: el usuario con un botón o el programador. */
+export type AuditRunTrigger = 'manual' | 'schedule';
 
-/** Una corrida del auditor sobre un repositorio. */
+/**
+ * Una corrida de un agente que propone tickets (el auditor o el de ideas) sobre un repositorio. Se llaman «auditorías» por
+ * historia: la tabla es `audit_runs` y la API `audits`.
+ */
 export interface AuditRunProps {
   id: string;
   /** `organización/repo`. */
   repo: string;
+  agent: ProposalSource;
+  trigger: AuditRunTrigger;
   status: AuditRunStatus;
-  /** La parte del repositorio que le tocó esta vez; `null` hasta saberlo o si el repositorio no tiene partes que recorrer. */
+  /** La parte del repositorio que le tocó al auditor esta vez; `null` hasta saberlo, sin partes que recorrer o en las de ideas. */
   area: string | null;
   /** Desde qué commit se miraron los cambios (el de la auditoría anterior); `null` en la primera. */
   fromCommit: string | null;
-  /** El commit auditado. */
+  /** El commit revisado. */
   commit: string | null;
   /** Cuántos hallazgos dio la primera pasada, cuántos sobrevivieron a la refutación y cuántas propuestas nuevas quedaron. */
   found: number;
   kept: number;
   created: number;
+  /** Lo que costaron sus llamadas a la IA, a precio de lista. */
+  costUsd: number;
   agentName: string | null;
   error: string | null;
   startedAt: Date;
@@ -27,10 +37,16 @@ export interface AuditRunProps {
 export class AuditRun {
   private constructor(private props: AuditRunProps) {}
 
-  static create(repo: string): AuditRun {
+  static create(
+    repo: string,
+    agent: ProposalSource = 'auditor',
+    trigger: AuditRunTrigger = 'manual',
+  ): AuditRun {
     return new AuditRun({
       id: crypto.randomUUID(),
       repo,
+      agent,
+      trigger,
       status: 'running',
       area: null,
       fromCommit: null,
@@ -38,6 +54,7 @@ export class AuditRun {
       found: 0,
       kept: 0,
       created: 0,
+      costUsd: 0,
       agentName: null,
       error: null,
       startedAt: new Date(),
@@ -54,6 +71,12 @@ export class AuditRun {
   }
   get repo() {
     return this.props.repo;
+  }
+  get agent() {
+    return this.props.agent;
+  }
+  get trigger() {
+    return this.props.trigger;
   }
   get status() {
     return this.props.status;
@@ -75,6 +98,9 @@ export class AuditRun {
   }
   get created() {
     return this.props.created;
+  }
+  get costUsd() {
+    return this.props.costUsd;
   }
   get agentName() {
     return this.props.agentName;
@@ -101,18 +127,18 @@ export class AuditRun {
     this.props.commit = data.commit;
   }
 
-  finish(data: {
-    found: number;
-    kept: number;
-    created: number;
-    agentName: string | null;
-  }): void {
+  /** Suma lo que costó una llamada del agente, también si la corrida termina fallando. */
+  spend(agentName: string, costUsd: number): void {
+    this.props.agentName = agentName;
+    if (costUsd > 0) this.props.costUsd += costUsd;
+  }
+
+  finish(data: { found: number; kept: number; created: number }): void {
     this.assertRunning();
     this.props.status = 'done';
     this.props.found = data.found;
     this.props.kept = data.kept;
     this.props.created = data.created;
-    this.props.agentName = data.agentName;
     this.props.finishedAt = new Date();
   }
 
@@ -125,7 +151,7 @@ export class AuditRun {
 
   private assertRunning(): void {
     if (this.props.status !== 'running') {
-      throw DomainError.conflict('The audit is not running');
+      throw DomainError.conflict('The run is not running');
     }
   }
 }

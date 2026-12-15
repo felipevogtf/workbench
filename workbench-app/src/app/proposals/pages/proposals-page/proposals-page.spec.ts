@@ -12,6 +12,7 @@ function proposal(id: string, extra: Partial<Proposal> = {}): Proposal {
   return {
     id,
     runId: 'run-1',
+    source: 'auditor',
     agentName: 'Auditor',
     repo: 'acme/web',
     kind: 'bug',
@@ -37,6 +38,8 @@ function run(extra: Partial<AuditRun> = {}): AuditRun {
   return {
     id: 'run-1',
     repo: 'acme/web',
+    agent: 'auditor',
+    trigger: 'manual',
     status: 'done',
     area: 'src/orders',
     fromCommit: null,
@@ -44,6 +47,7 @@ function run(extra: Partial<AuditRun> = {}): AuditRun {
     found: 4,
     kept: 2,
     created: 2,
+    costUsd: 0.42,
     agentName: 'Auditor',
     error: null,
     startedAt: '2026-12-10T12:00:00Z',
@@ -77,7 +81,9 @@ describe('ProposalsPage', () => {
         of({ ...proposals.find((p) => p.id === id)!, status: 'discarded', discardReason: reason }),
       ),
       audits: vi.fn(() => of(audits)),
-      audit: vi.fn((repo: string) => of(run({ id: 'run-2', repo, status: 'running' }))),
+      audit: vi.fn((repo: string, agent: 'auditor' | 'ideas') =>
+        of(run({ id: `run-${agent}`, repo, agent, status: 'running' })),
+      ),
     };
     TestBed.configureTestingModule({
       providers: [
@@ -216,9 +222,50 @@ describe('ProposalsPage', () => {
     button(element, 'Auditar').click();
     await settle(fixture);
 
-    expect(api.audit).toHaveBeenCalledWith('acme/web');
+    expect(api.audit).toHaveBeenCalledWith('acme/web', 'auditor');
     expect(element.textContent).toContain('Auditando…');
-    // Mientras corre, no se lanza otra del mismo proyecto.
+    // Mientras corre, no se lanza otra del mismo agente en el mismo proyecto; la de ideas, sí.
     expect(button(element, 'Auditar').disabled).toBe(true);
+    expect(button(element, 'Pedir ideas').disabled).toBe(false);
+
+    button(element, 'Pedir ideas').click();
+    await settle(fixture);
+
+    expect(api.audit).toHaveBeenLastCalledWith('acme/web', 'ideas');
+    expect(element.textContent).toContain('Pensando ideas…');
+  });
+
+  it('shows who ran each one, how long it took and what it cost', async () => {
+    const element: HTMLElement = (
+      await render(
+        [],
+        [
+          run({
+            agent: 'ideas',
+            trigger: 'schedule',
+            found: 3,
+            created: 2,
+            startedAt: '2026-12-10T12:00:00Z',
+            finishedAt: '2026-12-10T12:04:00Z',
+          }),
+        ],
+      )
+    ).nativeElement;
+    const text = element.querySelector('.run')?.textContent?.replace(/\s+/g, ' ');
+
+    expect(text).toContain('Ideas');
+    expect(text).toContain('3 ideas, 2 nuevas.');
+    expect(text).toContain('Programada');
+    expect(text).toContain('4 min');
+    expect(text).toContain('US$0,42');
+  });
+
+  it('labels an idea by its problem, not by evidence', async () => {
+    const element: HTMLElement = (
+      await render([proposal('i', { source: 'ideas', kind: 'feature' })])
+    ).nativeElement;
+
+    expect(element.querySelector('.proposal__chips')?.textContent).toContain('Ideas');
+    expect(element.querySelector('summary')?.textContent).toContain('Problema y cómo medirla');
   });
 });

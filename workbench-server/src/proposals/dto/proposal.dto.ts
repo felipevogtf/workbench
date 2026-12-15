@@ -7,7 +7,10 @@ import {
   Matches,
   MaxLength,
 } from 'class-validator';
-import { PROPOSAL_STATUSES } from '@proposals/domain/entities/proposal.props';
+import {
+  PROPOSAL_SOURCES,
+  PROPOSAL_STATUSES,
+} from '@proposals/domain/entities/proposal.props';
 
 export class ListProposalsQueryDto {
   @IsOptional()
@@ -38,6 +41,11 @@ export class StartAuditDto {
   @IsString()
   @Matches(/^[\w.-]+\/[\w.-]+$/)
   repo!: string;
+
+  /** Qué agente corre: el auditor (por defecto) o el de ideas. */
+  @IsOptional()
+  @IsIn(PROPOSAL_SOURCES)
+  agent?: (typeof PROPOSAL_SOURCES)[number];
 }
 
 export class ListAuditsQueryDto {
@@ -50,6 +58,7 @@ export class ListAuditsQueryDto {
 export interface ProposalResponseDto {
   id: string;
   runId: string | null;
+  source: string;
   agentName: string;
   repo: string;
   kind: string;
@@ -72,6 +81,8 @@ export interface ProposalResponseDto {
 export interface AuditRunResponseDto {
   id: string;
   repo: string;
+  agent: string;
+  trigger: string;
   status: string;
   area: string | null;
   fromCommit: string | null;
@@ -79,6 +90,7 @@ export interface AuditRunResponseDto {
   found: number;
   kept: number;
   created: number;
+  costUsd: number;
   agentName: string | null;
   error: string | null;
   startedAt: Date;

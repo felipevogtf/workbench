@@ -1,0 +1,189 @@
+<div class="page">
+  <app-page-header
+    heading="Programador"
+    subtitle="Cuándo corren solos los agentes nube (el auditor y el de ideas) y sobre qué proyectos. Lo que encuentran llega a Propuestas."
+  >
+    <ng-container actions>
+      @if (store.paused()) {
+        <button
+          app-button
+          variant="secondary"
+          type="button"
+          [loading]="store.busy() === 'settings'"
+          (click)="setPaused(false)"
+        >
+          Reanudar
+        </button>
+      } @else {
+        <button
+          app-button
+          variant="secondary"
+          type="button"
+          [loading]="store.busy() === 'settings'"
+          (click)="setPaused(true)"
+        >
+          Pausar todo
+        </button>
+      }
+      <button app-button type="button" (click)="openNew()">Nuevo horario</button>
+    </ng-container>
+  </app-page-header>
+
+  @if (store.paused()) {
+    <app-alert tone="warning" heading="Todo está pausado">
+      Ningún horario corre hasta que reanudes. «Ejecutar ahora» sigue funcionando. Al reanudar, lo
+      que se saltó corre una sola vez.
+    </app-alert>
+  }
+
+  @if (store.error(); as error) {
+    <app-alert tone="danger" heading="No se pudieron cargar los horarios">
+      {{ error }}
+      <button
+        alert-action
+        app-button
+        variant="secondary"
+        size="sm"
+        type="button"
+        (click)="reload()"
+      >
+        Reintentar
+      </button>
+    </app-alert>
+  } @else if (store.loading() && !store.loaded()) {
+    <div class="stack" aria-busy="true">
+      @for (n of [1, 2]; track n) {
+        <app-skeleton height="96px" />
+      }
+    </div>
+  } @else if (store.schedules().length === 0) {
+    <app-empty-state icon="clock" heading="Todavía no hay horarios">
+      Por ejemplo: el auditor lunes y jueves a las 03:00, e ideas el primer domingo del mes.
+      <button empty-action app-button type="button" (click)="openNew()">Nuevo horario</button>
+    </app-empty-state>
+  } @else {
+    <ul class="schedules">
+      @for (schedule of store.schedules(); track schedule.id) {
+        <li class="schedule" [class.schedule--off]="!schedule.active">
+          <div class="schedule__head">
+            <h2 class="schedule__title">{{ targetLabel(schedule.target) }}</h2>
+            <app-badge [tone]="schedule.active ? 'success' : 'neutral'">
+              {{ schedule.active ? 'Activo' : 'Pausado' }}
+            </app-badge>
+          </div>
+          <p class="schedule__when">
+            {{ describe(schedule) }} <span class="muted">({{ schedule.timezone }})</span>
+          </p>
+          <p class="schedule__repos">{{ projectNames(schedule) }}</p>
+          <dl class="schedule__times">
+            <div>
+              <dt>Próxima</dt>
+              <dd>
+                @if (store.paused() && schedule.active) {
+                  En pausa general
+                } @else if (schedule.nextRunAt) {
+                  {{ schedule.nextRunAt | timeAgo }}
+                } @else {
+                  —
+                }
+              </dd>
+            </div>
+            <div>
+              <dt>Última</dt>
+              <dd>{{ schedule.lastRunAt ? (schedule.lastRunAt | timeAgo) : 'Nunca' }}</dd>
+            </div>
+          </dl>
+          @if (schedule.lastResult) {
+            <p class="schedule__result">{{ schedule.lastResult }}</p>
+          }
+          <div class="schedule__actions">
+            <button
+              app-button
+              size="sm"
+              type="button"
+              [loading]="store.busy() === schedule.id"
+              (click)="runNow(schedule)"
+            >
+              Ejecutar ahora
+            </button>
+            <button
+              app-button
+              size="sm"
+              variant="secondary"
+              type="button"
+              (click)="toggle(schedule)"
+            >
+              {{ schedule.active ? 'Pausar' : 'Activar' }}
+            </button>
+            <button
+              app-button
+              size="sm"
+              variant="secondary"
+              type="button"
+              (click)="openEdit(schedule)"
+            >
+              Editar
+            </button>
+            <button app-button size="sm" variant="ghost" type="button" (click)="remove(schedule)">
+              Eliminar
+            </button>
+          </div>
+        </li>
+      }
+    </ul>
+  }
+
+  <section class="history" aria-labelledby="history-title">
+    <h2 id="history-title" class="section-title">Historial</h2>
+    @if (history().length === 0) {
+      <p class="muted">Todavía no corre ninguno.</p>
+    } @else {
+      <app-run-list label="Historial de corridas" [runs]="history()" />
+    }
+  </section>
+
+  <app-dialog
+    [heading]="editing() === 'new' ? 'Nuevo horario' : 'Editar horario'"
+    [open]="editing() !== null"
+    (openChange)="$event || editing.set(null)"
+  >
+    <form class="form" [formGroup]="form" (submit)="$event.preventDefault(); submit()">
+      <app-form-field label="Agente" for="schedule-target">
+        <app-select inputId="schedule-target" formControlName="target" [options]="targetOptions" />
+      </app-form-field>
+      <app-chip-picker
+        label="Proyectos"
+        emptyText="Ningún proyecto tiene enlace al repositorio (Proyectos)."
+        [options]="projectOptions()"
+        [(selected)]="repos"
+      />
+      <app-chip-picker label="Días" [options]="dayOptions" [(selected)]="days" />
+      <div class="form__row">
+        <app-form-field label="Hora" for="schedule-time">
+          <app-text-input
+            inputId="schedule-time"
+            type="time"
+            formControlName="time"
+            [invalid]="form.controls.time.invalid && form.controls.time.touched"
+          />
+        </app-form-field>
+        <app-form-field label="Zona horaria" for="schedule-timezone">
+          <app-text-input inputId="schedule-timezone" formControlName="timezone" />
+        </app-form-field>
+      </div>
+      <app-checkbox formControlName="firstWeekOnly">
+        Solo la primera semana del mes (por ejemplo, el primer domingo)
+      </app-checkbox>
+      <app-checkbox formControlName="active">Activo</app-checkbox>
+      @if (formError(); as error) {
+        <app-alert tone="danger">{{ error }}</app-alert>
+      }
+    </form>
+    <div dialog-footer class="dialog-actions">
+      <button app-button variant="secondary" type="button" (click)="editing.set(null)">
+        Cancelar
+      </button>
+      <button app-button type="button" [loading]="saving()" (click)="submit()">Guardar</button>
+    </div>
+  </app-dialog>
+</div>

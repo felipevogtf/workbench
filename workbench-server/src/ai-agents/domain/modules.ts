@@ -13,6 +13,7 @@ export const AGENT_MODULES = [
   'task-final',
   'auto-reply',
   'auditor',
+  'ideas',
 ] as const;
 
 export type AgentModule = (typeof AGENT_MODULES)[number];
@@ -120,6 +121,8 @@ export const MODULE_TOOLS: Record<AgentModule, readonly string[]> = {
     'Bash(git log:*)',
     'Bash(git show:*)',
   ],
+  // Propone mejoras y funciones nuevas leyendo el código y los documentos; solo lee.
+  ideas: ['Read', 'Grep', 'Glob', 'Bash(git log:*)', 'Bash(git show:*)'],
   // El chat conversa sobre el código de una PR: puede leerlo y comparar ramas, nada más.
   chat: [
     'Read',

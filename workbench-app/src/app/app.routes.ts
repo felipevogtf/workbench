@@ -22,6 +22,10 @@ export const routes: Routes = [
     path: 'proposals',
     loadChildren: () => import('@proposals/proposals.routes').then((m) => m.PROPOSALS_ROUTES),
   },
+  {
+    path: 'schedules',
+    loadChildren: () => import('@schedules/schedules.routes').then((m) => m.SCHEDULES_ROUTES),
+  },
   // El enlace de antes, cuando eran las recetas dentro de Automatización.
   { path: 'executions/recipes', redirectTo: 'projects', pathMatch: 'full' },
   {

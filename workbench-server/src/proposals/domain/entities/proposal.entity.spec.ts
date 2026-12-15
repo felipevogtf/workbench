@@ -2,6 +2,7 @@ import { Proposal } from './proposal.entity';
 
 const data = {
   runId: null,
+  source: 'auditor' as const,
   agentName: 'Auditor',
   repo: 'acme/web',
   kind: 'bug' as const,

@@ -8,7 +8,7 @@ import {
   Post,
   Query,
 } from '@nestjs/common';
-import { AuditorService } from '@proposals/application/auditor.service';
+import { ProposalRunsService } from '@proposals/application/proposal-runs.service';
 import { ProposalsService } from '@proposals/application/proposals.service';
 import { AuditRun } from '@proposals/domain/entities/audit-run.entity';
 import { Proposal } from '@proposals/domain/entities/proposal.entity';
@@ -26,7 +26,7 @@ import {
 export class ProposalsController {
   constructor(
     private readonly proposals: ProposalsService,
-    private readonly auditor: AuditorService,
+    private readonly runs: ProposalRunsService,
   ) {}
 
   @Get('proposals')
@@ -60,15 +60,15 @@ export class ProposalsController {
   async audits(
     @Query() query: ListAuditsQueryDto,
   ): Promise<AuditRunResponseDto[]> {
-    const runs = await this.auditor.recent(query.repo ?? null);
+    const runs = await this.runs.recent(query.repo ?? null);
     return runs.map((run) => toAuditDto(run));
   }
 
-  /** Empieza una auditoría y responde enseguida: tarda minutos y la app la sigue con `GET audits`. */
+  /** Empieza una corrida del auditor o del de ideas y responde enseguida: tarda minutos y la app la sigue con `GET audits`. */
   @Post('audits')
   @HttpCode(202)
   async start(@Body() dto: StartAuditDto): Promise<AuditRunResponseDto> {
-    return toAuditDto(await this.auditor.start(dto.repo));
+    return toAuditDto(await this.runs.start(dto.repo, dto.agent ?? 'auditor'));
   }
 }
 
@@ -76,6 +76,7 @@ function toProposalDto(proposal: Proposal): ProposalResponseDto {
   return {
     id: proposal.id,
     runId: proposal.runId,
+    source: proposal.source,
     agentName: proposal.agentName,
     repo: proposal.repo,
     kind: proposal.kind,
@@ -100,6 +101,8 @@ function toAuditDto(run: AuditRun): AuditRunResponseDto {
   return {
     id: run.id,
     repo: run.repo,
+    agent: run.agent,
+    trigger: run.trigger,
     status: run.status,
     area: run.area,
     fromCommit: run.fromCommit,
@@ -107,6 +110,7 @@ function toAuditDto(run: AuditRun): AuditRunResponseDto {
     found: run.found,
     kept: run.kept,
     created: run.created,
+    costUsd: run.costUsd,
     agentName: run.agentName,
     error: run.error,
     startedAt: run.startedAt,

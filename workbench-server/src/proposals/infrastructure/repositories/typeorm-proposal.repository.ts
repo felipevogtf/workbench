@@ -6,6 +6,7 @@ import {
   ProposalEffort,
   ProposalKind,
   ProposalSeverity,
+  ProposalSource,
   ProposalStatus,
 } from '@proposals/domain/entities/proposal.props';
 import {
@@ -50,6 +51,7 @@ export class TypeOrmProposalRepository implements ProposalRepositoryPort {
     await this.repository.save({
       id: proposal.id,
       run_id: proposal.runId,
+      source: proposal.source,
       agent_name: proposal.agentName,
       repo: proposal.repo,
       kind: proposal.kind,
@@ -75,6 +77,7 @@ export class TypeOrmProposalRepository implements ProposalRepositoryPort {
     return Proposal.reconstruct({
       id: row.id,
       runId: row.run_id,
+      source: row.source as ProposalSource,
       agentName: row.agent_name,
       repo: row.repo,
       kind: row.kind as ProposalKind,
