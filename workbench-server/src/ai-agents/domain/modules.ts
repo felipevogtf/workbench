@@ -12,6 +12,7 @@ export const AGENT_MODULES = [
   'task-reviewer',
   'task-final',
   'auto-reply',
+  'auditor',
 ] as const;
 
 export type AgentModule = (typeof AGENT_MODULES)[number];
@@ -27,6 +28,17 @@ const PLUGIN_MODULES: readonly AgentModule[] = [
 ];
 
 /** Los módulos cuyos agentes pueden tomar solo tickets de un tamaño. */
+/**
+ * Los módulos cuyos agentes corren en el PC del usuario con el runner (los de la ejecución de tareas: editan y prueban). Los
+ * demás corren en el servidor y solo leen. Lo decide el módulo, no cada agente.
+ */
+export const LOCAL_MODULES: readonly AgentModule[] = [
+  'task-tickets',
+  'task-developer',
+  'task-reviewer',
+  'task-final',
+];
+
 export const LEVEL_MODULES: readonly AgentModule[] = [
   'task-developer',
   'task-reviewer',
@@ -99,6 +111,15 @@ export const MODULE_TOOLS: Record<AgentModule, readonly string[]> = {
   'task-final': ['Read', 'Grep', 'Glob', 'Bash', 'Bash(aws:*)'],
   // Redacta respuestas en Slack con el estilo del usuario: no necesita el código ni nada del disco.
   'auto-reply': ['Read'],
+  // Audita un repositorio en el servidor, sin que haya una PR: lee y compara commits, nunca escribe ni ejecuta.
+  auditor: [
+    'Read',
+    'Grep',
+    'Glob',
+    'Bash(git diff:*)',
+    'Bash(git log:*)',
+    'Bash(git show:*)',
+  ],
   // El chat conversa sobre el código de una PR: puede leerlo y comparar ramas, nada más.
   chat: [
     'Read',

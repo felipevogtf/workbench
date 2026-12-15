@@ -1,6 +1,10 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { AGENT_MODULES, MODULE_TOOLS } from '@ai-agents/domain/modules';
+import {
+  AGENT_MODULES,
+  LOCAL_MODULES,
+  MODULE_TOOLS,
+} from '@ai-agents/domain/modules';
 import { AGENT_PROVIDERS } from '@ai-agents/domain/providers';
 import { ISSUE_PRIORITIES } from '@tasks/domain/entities/issue.entity';
 import { LABEL_COLORS } from '@tasks/domain/label-colors';
@@ -64,6 +68,9 @@ describeIfFront('front ↔ back contract', () => {
     ]);
     expect(quoted(declaration(source, 'export type AgentProvider'))).toEqual([
       ...AGENT_PROVIDERS,
+    ]);
+    expect(quoted(declaration(source, 'export const LOCAL_MODULES'))).toEqual([
+      ...LOCAL_MODULES,
     ]);
   });
 

@@ -76,7 +76,28 @@ describe('AgentListPage', () => {
     fixture.detectChanges();
   }
 
-  it('is titled «Trabajadores» and lists every agent in one table', async () => {
+  it('splits the agents that run on the PC from the ones that run on the server', async () => {
+    const element: HTMLElement = (await render(TEAM)).nativeElement;
+    const groups = [...element.querySelectorAll('section.group')];
+    const names = (group: Element) =>
+      [...group.querySelectorAll('tbody .who__name')].map((name) => name.textContent?.trim());
+
+    expect(groups.map((group) => group.querySelector('h2')?.textContent?.trim())).toEqual([
+      'Agentes locales',
+      'Agentes nube',
+    ]);
+    expect(names(groups[0])).toEqual(['Lucy', 'Rebecca', 'Kiwi', 'David']);
+    expect(names(groups[1])).toEqual(['Doc', 'Faraday']);
+  });
+
+  it('hides a group without agents', async () => {
+    const element: HTMLElement = (await render([TEAM[0]])).nativeElement;
+
+    expect(element.querySelectorAll('section.group')).toHaveLength(1);
+    expect(element.querySelector('section.group h2')?.textContent).toContain('Agentes nube');
+  });
+
+  it('is titled «Trabajadores» and lists every agent', async () => {
     const element: HTMLElement = (await render(TEAM)).nativeElement;
 
     expect(element.querySelector('h3')?.textContent).toContain('Trabajadores');

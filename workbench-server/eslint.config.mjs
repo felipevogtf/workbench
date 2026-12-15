@@ -16,6 +16,7 @@ const MODULES = [
   'planner',
   'pr-review',
   'projects',
+  'proposals',
   'tasks',
   'time-tracking',
 ];

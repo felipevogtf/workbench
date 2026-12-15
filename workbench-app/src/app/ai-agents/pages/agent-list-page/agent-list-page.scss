@@ -30,3 +30,23 @@
     align-items: end;
   }
 }
+
+.group + .group {
+  margin-top: var(--space-5);
+}
+
+.group__header {
+  margin-bottom: var(--space-2);
+}
+
+.group__title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.group__hint {
+  margin: var(--space-1) 0 0;
+  font-size: 0.875rem;
+  color: var(--text-color);
+}

@@ -167,7 +167,7 @@ export class AntigravityCliAgentRunnerAdapter implements AgentRunnerPort {
       ],
       cwd: input.workdir,
       env: this.cliEnv(),
-      timeoutMs: timeoutMs(this.config),
+      timeoutMs: input.timeoutMs ?? timeoutMs(this.config),
       sanitize: (text) => redact(this.config, text),
       notFoundHint: 'Install agy or set ANTIGRAVITY_BIN',
     });

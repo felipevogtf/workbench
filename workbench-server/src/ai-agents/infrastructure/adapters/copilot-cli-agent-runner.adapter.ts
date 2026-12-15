@@ -61,7 +61,7 @@ export class CopilotCliAgentRunnerAdapter implements AgentRunnerPort {
       args,
       cwd: input.workdir,
       env,
-      timeoutMs: timeoutMs(this.config),
+      timeoutMs: input.timeoutMs ?? timeoutMs(this.config),
       sanitize: (text) => redact(this.config, text),
       notFoundHint: 'Install @github/copilot or set COPILOT_BIN',
     });

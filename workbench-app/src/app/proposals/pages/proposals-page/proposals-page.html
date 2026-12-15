@@ -1,0 +1,235 @@
+<div class="page">
+  <app-page-header
+    heading="Propuestas"
+    subtitle="Los tickets que proponen los agentes. No se mezclan con tus tareas hasta que los aceptas; si descartas uno, di por qué: el auditor lo lee para no repetirlo."
+  />
+
+  <section class="audit" aria-labelledby="audit-title">
+    <h2 id="audit-title" class="section-title">Auditor</h2>
+    <p class="hint">
+      Revisa un proyecto en el servidor sin cambiar nada: primero lo que cambió desde la auditoría
+      anterior y después una parte del código por turno. Cada hallazgo pasa por una segunda revisión
+      que intenta refutarlo, y como mucho deja 10.
+    </p>
+    @if (projectOptions().length === 0) {
+      <p class="hint">
+        Para auditar, el proyecto necesita el enlace a su repositorio (Automatización → Proyectos).
+      </p>
+    } @else {
+      <form class="audit__form" (submit)="$event.preventDefault(); audit()">
+        <app-form-field label="Proyecto" for="audit-repo">
+          <app-select
+            inputId="audit-repo"
+            placeholder="Elige un proyecto"
+            [formControl]="repo"
+            [options]="projectOptions()"
+          />
+        </app-form-field>
+        <button
+          app-button
+          type="submit"
+          [disabled]="!canAudit()"
+          [loading]="audits.starting() !== null"
+        >
+          Auditar
+        </button>
+      </form>
+    }
+
+    @if (recentAudits().length > 0) {
+      <ul class="runs" aria-label="Auditorías recientes">
+        @for (run of recentAudits(); track run.id) {
+          <li class="run">
+            <app-badge
+              [tone]="
+                run.status === 'failed' ? 'danger' : run.status === 'done' ? 'success' : 'info'
+              "
+              [loading]="run.status === 'running'"
+            >
+              {{
+                run.status === 'running' ? 'En marcha' : run.status === 'done' ? 'Lista' : 'Falló'
+              }}
+            </app-badge>
+            <span class="run__repo">{{ run.repo }}</span>
+            @if (run.area) {
+              <code class="run__area">{{ run.area }}</code>
+            }
+            <span class="run__summary">{{ auditSummary(run) }}</span>
+            <span class="run__when">{{ run.startedAt | timeAgo }}</span>
+          </li>
+        }
+      </ul>
+    }
+  </section>
+
+  @if (store.error(); as error) {
+    <app-alert tone="danger" heading="No se pudieron cargar las propuestas">
+      {{ error }}
+      <button
+        alert-action
+        app-button
+        variant="secondary"
+        size="sm"
+        type="button"
+        (click)="reload()"
+      >
+        Reintentar
+      </button>
+    </app-alert>
+  } @else if (store.loading() && !store.loaded()) {
+    <div class="stack" aria-busy="true">
+      @for (n of [1, 2, 3]; track n) {
+        <app-skeleton height="96px" />
+      }
+    </div>
+  } @else {
+    <app-segmented-control
+      label="Estado de las propuestas"
+      [options]="statusOptions()"
+      [value]="status()"
+      (valueChange)="setStatus($event)"
+    />
+
+    @if (visible().length === 0) {
+      <app-empty-state icon="inbox" heading="Nada por aquí">
+        @switch (status()) {
+          @case ('proposed') {
+            No hay propuestas pendientes. Lanza el auditor sobre un proyecto para que busque.
+          }
+          @case ('accepted') {
+            Todavía no aceptas ninguna.
+          }
+          @default {
+            Todavía no descartas ninguna.
+          }
+        }
+      </app-empty-state>
+    } @else {
+      <ul class="proposals">
+        @for (proposal of visible(); track proposal.id) {
+          <li class="proposal">
+            <div class="proposal__chips">
+              <app-badge [tone]="severityTones[proposal.severity]">
+                {{ severityLabels[proposal.severity] }}
+              </app-badge>
+              <app-badge>{{ kindLabels[proposal.kind] }}</app-badge>
+              <app-badge>{{ effortLabels[proposal.effort] }}</app-badge>
+            </div>
+            <h3 class="proposal__title">{{ proposal.title }}</h3>
+            <p class="proposal__where">
+              {{ proposal.repo }}
+              @if (locationOf(proposal); as location) {
+                · <code>{{ location }}</code>
+              }
+              · {{ proposal.agentName }}, {{ proposal.createdAt | timeAgo }}
+            </p>
+            <p class="proposal__description">{{ proposal.description }}</p>
+            <details class="proposal__details">
+              <summary>Evidencia y cómo comprobarlo</summary>
+              <pre class="proposal__evidence">{{ proposal.evidence }}</pre>
+              @if (proposal.verify) {
+                <p><strong>Cómo comprobarlo:</strong> {{ proposal.verify }}</p>
+              }
+            </details>
+            @switch (proposal.status) {
+              @case ('proposed') {
+                <div class="proposal__actions">
+                  <button app-button size="sm" type="button" (click)="openAccept(proposal)">
+                    Aceptar
+                  </button>
+                  <button
+                    app-button
+                    size="sm"
+                    variant="secondary"
+                    type="button"
+                    (click)="openDiscard(proposal)"
+                  >
+                    Descartar
+                  </button>
+                </div>
+              }
+              @case ('accepted') {
+                <p class="proposal__decision">
+                  Ya es una tarea{{ proposal.decidedAt ? ', ' : ''
+                  }}{{ proposal.decidedAt | timeAgo }}.
+                </p>
+              }
+              @default {
+                <p class="proposal__decision">Descartada: {{ proposal.discardReason }}</p>
+              }
+            }
+          </li>
+        }
+      </ul>
+    }
+  }
+
+  <app-dialog
+    heading="Aceptar la propuesta"
+    [open]="accepting() !== null"
+    (openChange)="$event || accepting.set(null)"
+  >
+    @if (accepting(); as proposal) {
+      <p class="hint">
+        «{{ proposal.title }}» queda como una tarea local (no se escribe en Plane) con su evidencia,
+        en el proyecto de tareas que elijas.
+      </p>
+      <app-form-field label="Proyecto de tareas" for="accept-project">
+        <app-select
+          inputId="accept-project"
+          placeholder="Elige un proyecto"
+          [formControl]="taskProject"
+          [options]="taskProjectOptions()"
+          [invalid]="taskProject.invalid && taskProject.touched"
+        />
+      </app-form-field>
+      @if (dialogError(); as error) {
+        <app-alert tone="danger">{{ error }}</app-alert>
+      }
+    }
+    <div dialog-footer class="dialog-actions">
+      <button app-button variant="secondary" type="button" (click)="accepting.set(null)">
+        Cancelar
+      </button>
+      <button app-button type="button" [loading]="saving()" (click)="confirmAccept()">
+        Crear la tarea
+      </button>
+    </div>
+  </app-dialog>
+
+  <app-dialog
+    heading="Descartar la propuesta"
+    [open]="discarding() !== null"
+    (openChange)="$event || discarding.set(null)"
+  >
+    @if (discarding(); as proposal) {
+      <p class="hint">«{{ proposal.title }}»</p>
+      <app-form-field label="Por qué no se hará" for="discard-reason">
+        <app-textarea
+          inputId="discard-reason"
+          placeholder="Ya se maneja en…, es intencional porque…, no vale la pena porque…"
+          [rows]="3"
+          [formControl]="reason"
+          [invalid]="reason.invalid && reason.touched"
+        />
+      </app-form-field>
+      @if (dialogError(); as error) {
+        <app-alert tone="danger">{{ error }}</app-alert>
+      }
+    }
+    <div dialog-footer class="dialog-actions">
+      <button app-button variant="secondary" type="button" (click)="discarding.set(null)">
+        Cancelar
+      </button>
+      <button
+        app-button
+        variant="danger"
+        type="button"
+        [loading]="saving()"
+        (click)="confirmDiscard()"
+      >
+        Descartar
+      </button>
+    </div>
+  </app-dialog>
+</div>

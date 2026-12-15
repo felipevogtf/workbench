@@ -88,6 +88,7 @@ describe('AgentFormPage', () => {
         'task-reviewer',
         'task-final',
         'auto-reply',
+        'auditor',
       ]);
       expect(root.querySelector<HTMLSelectElement>('#agent-module')?.value).toBe('task-developer');
       expect(root.querySelector('a[back]')?.getAttribute('href')).toBe('/executions/agents');

@@ -1,6 +1,6 @@
 # Mejoras de los agentes, agentes nube y modo auto
 
-Propuesta conversada el 2026-12-14. **Construidas las fases 1, 2 y 3; el resto es solo plan.**
+Propuesta conversada el 2026-12-14. **Construidas las fases 1 a 4; el resto es solo plan.**
 Decisiones tomadas el mismo día: ver el final.
 
 **Objetivo final:** que el workbench se mejore a sí mismo. Unos agentes encuentran problemas e ideas, tú eliges cuáles valen, y en los días que no
@@ -79,7 +79,7 @@ modelo o esfuerzo para lo complejo.
 - El lugar **lo define el módulo, no se elige por agente**: así nadie le da terminal a un agente que corre junto a los tokens del servidor (`server.env`).
 - En la app: «Agentes locales» y «Agentes nube», cada uno con su estado. Los nube muestran además su horario y su última corrida.
 - Los nube usan lo que ya usa el planificador: los repos clonados en el servidor y `AgentRunnerPort`. Herramientas: las mismas de `planner`.
-- **Falta:** el adaptador del servidor (`claude-cli-agent-runner.adapter.ts`) no pone tope de gasto. Antes de programar nada, agregar `--max-budget-usd`.
+- El adaptador del servidor (`claude-cli-agent-runner.adapter.ts`) pone `--max-budget-usd` (`AGENT_MAX_BUDGET_USD`, 10 por defecto) desde la fase 4.
 - **Límite:** un agente nube no corre pruebas ni ve dependencias instaladas. Lo que afirma es una hipótesis que Lucy comprueba después en el entorno.
 
 ## C. Directo a Lucy (4)
@@ -128,7 +128,7 @@ tareas que se elija, y nunca se escriben en Plane.
 - Acciones: **Marcar Auto** (entra a la cola), **Aceptar** (queda como una tarea normal) y **Descartar**, con motivo.
 - También puedes marcar «Auto» en una tarea tuya.
 
-Lo propio de una propuesta va en una tabla aparte (`issue_proposals`), para no cargar `issues`: agente que la creó, tipo (`bug`, `architecture`, `security`,
+Lo propio de una propuesta va en una tabla aparte (`proposals`; ver «Fase 4» en Estado), para no cargar `issues`: agente que la creó, tipo (`bug`, `architecture`, `security`,
 `tests`, `improvement`, `feature`), gravedad, esfuerzo, archivo, línea, commit, evidencia, huella para no repetirla y motivo del descarte.
 
 ## G. Programador (11)
@@ -313,6 +313,27 @@ La fase 3 va antes del modo auto a propósito: sin verificación ni revisión fi
   desarrollador sin gastar revisión y pasó; después vinieron la revisión final y la PR con su informe. En esa prueba el revisor y el revisor final marcaron el
   `CHANGELOG.md` como «no pedido»: ahora sus prompts dicen que lo que se cambió para pasar la verificación lo exige el proyecto. Falta probarlo con un
   proyecto real y con un ticket complejo.
+
+**Fase 4, construida el 2026-12-14.**
+
+- **Agentes locales y nube (8).** `LOCAL_MODULES` (en `ai-agents/domain/modules.ts`, con su espejo en la app) dice qué módulos corren en el PC: los de la
+  ejecución de tareas. Los demás corren en el servidor. La página de Trabajadores los muestra en dos grupos. El estado de cada grupo, el horario y la última
+  corrida de los nube quedan para la fase 5; la última auditoría se ve en Propuestas. El adaptador de Claude del servidor pone `--max-budget-usd`.
+- **Propuestas (9), con una desviación:** la propuesta vive sola en la tabla `proposals` y **la tarea se crea al aceptarla**, no al proponerla. Así no hubo que
+  filtrar un estado nuevo en cada listado de tareas (kanban, organizador, sync, ejecuciones). Al aceptar se elige el proyecto de tareas; la tarea es local, con
+  el repositorio puesto y la evidencia en la descripción. Descartar exige motivo. La página es «Propuestas» (`/proposals`). **«Marcar Auto» queda para la
+  fase 6**, cuando exista la cola.
+- **Auditor (10).** Módulo `auditor` con su agente («Auditor», Opus, esfuerzo alto), con las herramientas del planificador más `git diff`. Se lanza a mano
+  desde Propuestas, sobre un proyecto con enlace al repositorio. Corre en el servidor sobre un worktree propio del mirror, al día con la rama principal, y se
+  borra al terminar. Mira primero lo que cambió desde la auditoría anterior y después una parte por turno (cada módulo de `src/` o `src/app/` de cada
+  carpeta de primer nivel), la que hace más tiempo que no se mira. Recibe las reglas del proyecto, debe leer los `CLAUDE.md` y `REVIEW_RULES.md` del
+  repositorio, y las últimas 60 propuestas con el motivo de las descartadas. Máximo 10 hallazgos; una segunda llamada intenta refutar cada uno y solo quedan
+  los que sobreviven. La huella (repositorio, tipo, archivo y título normalizado) evita repetirlos. Una auditoría cortada por un reinicio queda fallida.
+  Tiene 30 minutos por llamada (`AGENT_TIMEOUT_MS` no aplica). Corridas en `audit_runs`.
+- Probado con Claude real sobre el workbench (clonado de GitHub, con el resto de GitHub simulado). La primera corrida tomó `workbench-app/src/app/ai-agents`:
+  1 hallazgo, sobrevivió y quedó como propuesta (el formulario de trabajadores manda `claude` aunque esté deshabilitado). Se aceptó desde la app y quedó
+  como tarea local con su repositorio. La segunda, sin cambios en el código, tomó la parte siguiente (`core`): 2 hallazgos, 1 refutado, 1 nuevo. Cada
+  corrida tardó unos 2 minutos. **Falta lo que dice «Hecha cuando»:** auditar el workbench de producción y ver si al menos la mitad de los tickets sirven.
 
 ## Decisiones tomadas (2026-12-14)
 

@@ -5,7 +5,7 @@ import {
   AgentRunnerPort,
 } from '@ai-agents/domain/ports/agent-runner.port';
 import { runCli } from './cli-process';
-import { redact, timeoutMs } from './cli-config';
+import { maxBudgetUsd, redact, timeoutMs } from './cli-config';
 import { parseClaudeJson } from './claude-output';
 
 /**
@@ -27,6 +27,9 @@ export class ClaudeCliAgentRunnerAdapter implements AgentRunnerPort {
       input.model || input.agent.model,
       '--append-system-prompt',
       input.agent.systemPrompt,
+      // Un tope por llamada: un agente que entra en un bucle no se lleva la cuota entera.
+      '--max-budget-usd',
+      String(maxBudgetUsd(this.config)),
     ];
     if (input.agent.allowedTools.length > 0) {
       args.push('--allowedTools', input.agent.allowedTools.join(','));
@@ -38,7 +41,7 @@ export class ClaudeCliAgentRunnerAdapter implements AgentRunnerPort {
       args,
       cwd: input.workdir,
       stdin: input.prompt,
-      timeoutMs: timeoutMs(this.config),
+      timeoutMs: input.timeoutMs ?? timeoutMs(this.config),
       sanitize: (text) => redact(this.config, text),
       notFoundHint: 'Install it or set CLAUDE_BIN',
     });

@@ -23,6 +23,7 @@ import {
   MODULE_OPTIONS,
   MODULE_ORDER,
   agentLabel,
+  isLocal,
 } from '../../models/agent';
 
 /** Minúsculas y sin tildes: «Revisión» coincide con «revision». */
@@ -108,6 +109,25 @@ export class AgentListPage {
           agentLabel(a).localeCompare(agentLabel(b), 'es'),
       );
   });
+
+  /**
+   * Los que cumplen los filtros, separados por dónde corren: los locales en tu PC con el runner y
+   * los de la nube en el servidor. Lo decide el módulo, no cada agente.
+   */
+  protected readonly groups = computed(() => [
+    {
+      key: 'local',
+      title: 'Agentes locales',
+      hint: 'Corren en tu PC con el runner: crean los tickets, desarrollan, prueban y revisan. Si el runner está apagado, esperan.',
+      agents: this.visible().filter((agent) => isLocal(agent.module)),
+    },
+    {
+      key: 'cloud',
+      title: 'Agentes nube',
+      hint: 'Corren en el servidor y solo leen el código: revisan PRs, planifican, conversan y auditan. No ejecutan pruebas.',
+      agents: this.visible().filter((agent) => !isLocal(agent.module)),
+    },
+  ]);
 
   constructor() {
     void this.store.load();

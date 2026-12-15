@@ -56,6 +56,8 @@ interface RunAgentData {
   model?: string;
   prompt: string;
   workdir: string;
+  /** Cuánto puede tardar; si falta, el tiempo de siempre. */
+  timeoutMs?: number;
 }
 
 export interface AgentRunResult {
@@ -174,6 +176,7 @@ export class AgentsService {
           : data.prompt,
         workdir: data.workdir,
         model,
+        timeoutMs: data.timeoutMs,
         onUsage: (usage) => {
           saving.push(
             this.calls

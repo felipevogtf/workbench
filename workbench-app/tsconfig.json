@@ -24,7 +24,8 @@
       "@credentials/*": ["./src/app/credentials/*"],
       "@executions/*": ["./src/app/executions/*"],
       "@organizer/*": ["./src/app/organizer/*"],
-      "@projects/*": ["./src/app/projects/*"]
+      "@projects/*": ["./src/app/projects/*"],
+      "@proposals/*": ["./src/app/proposals/*"]
     },
     "module": "preserve"
   },

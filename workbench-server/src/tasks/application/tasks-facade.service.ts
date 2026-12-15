@@ -135,6 +135,16 @@ export class TasksFacade {
     await this.issuesService.setState(issueId, stateId);
   }
 
+  /** Crea una tarea local (nunca se escribe en Plane) en ese proyecto de tareas, con sus proyectos-repositorio. */
+  createLocalIssue(data: {
+    name: string;
+    description: string;
+    projectId: string;
+    projectRepos: string[];
+  }): Promise<Issue> {
+    return this.issuesService.createIssue(data);
+  }
+
   /** Elimina una tarea local (las de Plane no se pueden borrar). */
   deleteIssue(issueId: string): Promise<void> {
     return this.issuesService.deleteIssue(issueId);

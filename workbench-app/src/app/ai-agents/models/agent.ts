@@ -8,7 +8,8 @@ export type AgentModule =
   | 'task-developer'
   | 'task-reviewer'
   | 'task-final'
-  | 'auto-reply';
+  | 'auto-reply'
+  | 'auditor';
 
 export const MODULE_OPTIONS: readonly { value: AgentModule; label: string }[] = [
   { value: 'pr-review', label: 'Revisión de PRs' },
@@ -20,6 +21,7 @@ export const MODULE_OPTIONS: readonly { value: AgentModule; label: string }[] = 
   { value: 'task-reviewer', label: 'Revisor' },
   { value: 'task-final', label: 'Revisor final' },
   { value: 'auto-reply', label: 'Respuestas automáticas' },
+  { value: 'auditor', label: 'Auditor' },
 ];
 
 /** El orden en que se listan los trabajadores: primero los de la ejecución de tareas. */
@@ -33,6 +35,7 @@ export const MODULE_ORDER: readonly AgentModule[] = [
   'task-chat',
   'chat',
   'auto-reply',
+  'auditor',
 ];
 
 export function moduleLabel(module: AgentModule): string {
@@ -128,6 +131,21 @@ export const PLUGIN_MODULES: readonly AgentModule[] = [
 /** Los módulos cuyos agentes pueden tomar solo tickets de un tamaño. */
 export const LEVEL_MODULES: readonly AgentModule[] = ['task-developer', 'task-reviewer'];
 
+/**
+ * Los módulos cuyos agentes corren en tu PC con el runner; los demás corren en el servidor y solo
+ * leen. Lo decide el módulo, no cada agente. Espejo de `LOCAL_MODULES` en workbench-server.
+ */
+export const LOCAL_MODULES: readonly AgentModule[] = [
+  'task-tickets',
+  'task-developer',
+  'task-reviewer',
+  'task-final',
+];
+
+export function isLocal(module: AgentModule): boolean {
+  return LOCAL_MODULES.includes(module);
+}
+
 /** Cómo se llama el agente en pantalla: su nombre para mostrar o, si no tiene, el técnico. */
 export function agentLabel(agent: Pick<Agent, 'name' | 'displayName'>): string {
   return agent.displayName?.trim() || agent.name;
@@ -147,6 +165,7 @@ export const MODULE_TOOLS: Record<AgentModule, readonly string[]> = {
   'task-chat': ['Read', 'Grep', 'Glob', 'Bash(git log:*)', 'Bash(git show:*)', 'Bash(aws:*)'],
   chat: ['Read', 'Grep', 'Glob', 'Bash(git diff:*)', 'Bash(git log:*)', 'Bash(git show:*)'],
   'auto-reply': ['Read'],
+  auditor: ['Read', 'Grep', 'Glob', 'Bash(git diff:*)', 'Bash(git log:*)', 'Bash(git show:*)'],
   // prettier-ignore
   'task-tickets': ['Read', 'Grep', 'Glob', 'Bash(git log:*)', 'Bash(git show:*)', 'Bash(git diff:*)', 'Bash(git branch -r:*)', 'Bash(git ls-tree:*)', 'Bash(aws:*)'],
   'task-developer': ['Read', 'Grep', 'Glob', 'Edit', 'Write', 'Bash', 'Bash(aws:*)'],

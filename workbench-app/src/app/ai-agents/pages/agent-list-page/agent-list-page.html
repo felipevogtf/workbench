@@ -1,7 +1,7 @@
 <div class="page">
   <app-page-header
     heading="Trabajadores"
-    subtitle="Los agentes de IA de la app: crean los tickets, desarrollan, revisan, planifican y conversan. Cada uno con su nombre, su modelo y su esfuerzo."
+    subtitle="Los agentes de IA de la app: crean los tickets, desarrollan, revisan, planifican, conversan y auditan. Cada uno con su nombre, su modelo y su esfuerzo."
   >
     <a actions app-button routerLink="new">
       <app-icon name="plus" size="1em" />
@@ -93,11 +93,21 @@
         </button>
       </app-empty-state>
     } @else {
-      <app-worker-table
-        [agents]="visible()"
-        (setDefault)="setDefault($event)"
-        (remove)="remove($event)"
-      />
+      @for (group of groups(); track group.key) {
+        @if (group.agents.length > 0) {
+          <section class="group" [attr.aria-labelledby]="'group-' + group.key">
+            <header class="group__header">
+              <h2 class="group__title" [id]="'group-' + group.key">{{ group.title }}</h2>
+              <p class="group__hint">{{ group.hint }}</p>
+            </header>
+            <app-worker-table
+              [agents]="group.agents"
+              (setDefault)="setDefault($event)"
+              (remove)="remove($event)"
+            />
+          </section>
+        }
+      }
     }
   }
 </div>

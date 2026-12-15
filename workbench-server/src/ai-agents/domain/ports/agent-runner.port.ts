@@ -9,6 +9,8 @@ export interface AgentRunInput {
   workdir: string;
   /** Modelo a usar; si falta se usa el del agente. */
   model?: string;
+  /** Cuánto puede tardar; si falta, el tiempo de siempre (`AGENT_TIMEOUT_MS`). */
+  timeoutMs?: number;
   /** Si el CLI informa lo que gastó la llamada, lo avisa aquí (los que no lo informan no lo llaman). */
   onUsage?: (usage: AiCallUsage) => void;
 }
